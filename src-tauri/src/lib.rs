@@ -1,4 +1,5 @@
 pub mod audio;
+pub mod caption;
 pub mod commands;
 pub mod config;
 pub mod credentials;
@@ -19,9 +20,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .setup(|app| {
-            let engine_manager = Arc::new(Mutex::new(
-                engine::manager::EngineManager::new()
-            ));
+            let engine_manager = Arc::new(Mutex::new(engine::manager::EngineManager::new()));
             app.manage(engine_manager);
             Ok(())
         })

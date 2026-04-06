@@ -7,11 +7,16 @@ edition = "2021"
 name = "echolens_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[[bin]]
+name = "echolens"
+path = "src/main.rs"
+test = false
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-tauri = { version = "2", features = ["tray-icon"] }
+tauri = { version = "2", features = ["macos-private-api", "tray-icon"] }
 tauri-plugin-shell = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-fs = "2"
@@ -25,6 +30,7 @@ futures-util = "0.3"
 # Audio
 cpal = "0.15"
 rubato = "0.15"
+webrtc-vad = "0.4"
 
 # Serde
 serde = { version = "1", features = ["derive"] }

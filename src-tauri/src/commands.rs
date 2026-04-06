@@ -1,29 +1,115 @@
-// placeholder
-use tauri::State;
+use crate::config as cfg_module;
+use crate::credentials;
+use crate::types::AppConfig;
 use std::sync::Arc;
+use tauri::{AppHandle, Manager, State};
 use tokio::sync::Mutex;
 
 pub type EngineState = Arc<Mutex<crate::engine::manager::EngineManager>>;
 
 #[tauri::command]
-pub async fn engine_start(state: State<'_, EngineState>) -> Result<(), String> { Ok(()) }
+pub async fn engine_start(
+    app: AppHandle,
+    state: State<'_, EngineState>,
+) -> Result<(), String> {
+    let api_key = credentials::get_api_key()
+        .map_err(|error| error.to_string())?
+        .ok_or("API key not configured. Please set your DashScope API key in Settings.")?;
+
+    let config_path = get_config_path(&app)?;
+    let config = cfg_module::load(&config_path).map_err(|error| error.to_string())?;
+
+    let shared = Arc::clone(state.inner());
+    let mut manager = shared.lock().await;
+    manager.start(shared.clone(), app, config, api_key).await
+}
+
 #[tauri::command]
-pub async fn engine_stop(state: State<'_, EngineState>) -> Result<(), String> { Ok(()) }
+pub async fn engine_stop(state: State<'_, EngineState>) -> Result<(), String> {
+    state.lock().await.stop();
+    Ok(())
+}
+
 #[tauri::command]
-pub async fn engine_status(state: State<'_, EngineState>) -> Result<String, String> { Ok("stopped".into()) }
+pub async fn engine_status(state: State<'_, EngineState>) -> Result<String, String> {
+    let manager = state.lock().await;
+    Ok(status_label(&manager.status).to_string())
+}
+
+fn status_label(status: &crate::engine::manager::EngineStatus) -> &'static str {
+    match status {
+        crate::engine::manager::EngineStatus::Stopped => "stopped",
+        crate::engine::manager::EngineStatus::Starting => "starting",
+        crate::engine::manager::EngineStatus::Running => "running",
+        crate::engine::manager::EngineStatus::Stopping => "stopping",
+    }
+}
+
 #[tauri::command]
-pub async fn config_get(state: State<'_, EngineState>) -> Result<String, String> { Ok("{}".into()) }
+pub async fn config_get(app: AppHandle) -> Result<AppConfig, String> {
+    let path = get_config_path(&app)?;
+    cfg_module::load(&path).map_err(|error| error.to_string())
+}
+
 #[tauri::command]
-pub async fn config_set(_json: String, state: State<'_, EngineState>) -> Result<(), String> { Ok(()) }
+pub async fn config_set(app: AppHandle, config: AppConfig) -> Result<(), String> {
+    let path = get_config_path(&app)?;
+    cfg_module::save(&path, &config).map_err(|error| error.to_string())
+}
+
 #[tauri::command]
-pub async fn key_set(_key: String) -> Result<(), String> { Ok(()) }
+pub async fn key_set(key: String) -> Result<(), String> {
+    credentials::set_api_key(&key).map_err(|error| error.to_string())
+}
+
 #[tauri::command]
-pub async fn key_delete() -> Result<(), String> { Ok(()) }
+pub async fn key_delete() -> Result<(), String> {
+    credentials::delete_api_key().map_err(|error| error.to_string())
+}
+
 #[tauri::command]
-pub async fn key_status() -> Result<bool, String> { Ok(false) }
+pub async fn key_status() -> Result<bool, String> {
+    credentials::has_api_key().map_err(|error| error.to_string())
+}
+
 #[tauri::command]
-pub async fn caption_log_clear(state: State<'_, EngineState>) -> Result<(), String> { Ok(()) }
+pub async fn caption_log_clear(state: State<'_, EngineState>) -> Result<(), String> {
+    let manager = state.lock().await;
+    manager.caption_log.lock().await.clear();
+    Ok(())
+}
+
 #[tauri::command]
-pub async fn caption_export_srt(state: State<'_, EngineState>) -> Result<String, String> { Ok(String::new()) }
+pub async fn caption_export_srt(state: State<'_, EngineState>) -> Result<String, String> {
+    let manager = state.lock().await;
+    let log = manager.caption_log.lock().await;
+    Ok(crate::caption::export::to_srt(&log.items))
+}
+
 #[tauri::command]
-pub async fn caption_export_json(state: State<'_, EngineState>) -> Result<String, String> { Ok(String::new()) }
+pub async fn caption_export_json(state: State<'_, EngineState>) -> Result<String, String> {
+    let manager = state.lock().await;
+    let log = manager.caption_log.lock().await;
+    serde_json::to_string_pretty(&log.items).map_err(|error| error.to_string())
+}
+
+fn get_config_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
+    app.path()
+        .app_config_dir()
+        .map(|dir| dir.join("config.json"))
+        .map_err(|error| error.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::manager::EngineStatus;
+
+    #[test]
+    fn engine_status_label_is_plain_snake_case() {
+        assert_eq!(status_label(&EngineStatus::Stopped), "stopped");
+        assert_eq!(status_label(&EngineStatus::Starting), "starting");
+        assert_eq!(status_label(&EngineStatus::Running), "running");
+        assert_eq!(status_label(&EngineStatus::Stopping), "stopping");
+    }
+}

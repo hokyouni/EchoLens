@@ -1,5 +1,242 @@
-// placeholder
-pub struct EngineManager;
+use crate::caption::model::CaptionLog;
+use crate::audio;
+use crate::gummy::client::{self, CaptionEvent};
+use crate::types::{AppConfig, CaptionItem};
+use std::sync::Arc;
+use tauri::{AppHandle, Emitter};
+use tokio::sync::{broadcast, mpsc, oneshot, Mutex};
+use tokio_util::sync::CancellationToken;
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EngineStatus {
+    Stopped,
+    Starting,
+    Running,
+    Stopping,
+}
+
+pub struct EngineManager {
+    pub status: EngineStatus,
+    cancel: Option<CancellationToken>,
+    pub caption_log: Arc<Mutex<CaptionLog>>,
+}
+
 impl EngineManager {
-    pub fn new() -> Self { Self }
+    pub fn new() -> Self {
+        Self {
+            status: EngineStatus::Stopped,
+            cancel: None,
+            caption_log: Arc::new(Mutex::new(CaptionLog::new())),
+        }
+    }
+
+    pub async fn start(
+        &mut self,
+        manager: Arc<Mutex<EngineManager>>,
+        app: AppHandle,
+        config: AppConfig,
+        api_key: String,
+    ) -> Result<(), String> {
+        if self.status != EngineStatus::Stopped {
+            return Err("Engine is already running".into());
+        }
+
+        self.status = EngineStatus::Starting;
+        let token = CancellationToken::new();
+        self.cancel = Some(token.clone());
+
+        let caption_log = Arc::clone(&self.caption_log);
+        tokio::spawn(run_engine(manager, app, config, api_key, token, caption_log));
+
+        Ok(())
+    }
+
+    pub fn stop(&mut self) {
+        if let Some(token) = self.cancel.take() {
+            self.status = EngineStatus::Stopping;
+            token.cancel();
+        }
+    }
+}
+
+async fn run_engine(
+    manager: Arc<Mutex<EngineManager>>,
+    app: AppHandle,
+    config: AppConfig,
+    api_key: String,
+    token: CancellationToken,
+    caption_log: Arc<Mutex<CaptionLog>>,
+) {
+    let _ = app.emit("engine:status", "starting");
+
+    let (audio_tx, _) = broadcast::channel::<Vec<u8>>(64);
+    let (caption_tx, mut caption_rx) = mpsc::channel::<CaptionEvent>(64);
+
+    let audio_token = token.clone();
+    let audio_config = config.clone();
+    let audio_tx_for_capture = audio_tx.clone();
+    let (pcm_tx, mut pcm_rx) = mpsc::channel::<Vec<u8>>(64);
+    let (startup_tx, startup_rx) = oneshot::channel::<Result<(), String>>();
+
+    std::thread::spawn(move || {
+        let runtime = match tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+        {
+            Ok(runtime) => runtime,
+            Err(error) => {
+                let message = format!("Failed to create audio runtime: {error}");
+                tracing::error!("{message}");
+                let _ = startup_tx.send(Err(message));
+                return;
+            }
+        };
+
+        let handle = match runtime.block_on(audio::start_capture(&audio_config, pcm_tx)) {
+            Ok(handle) => handle,
+            Err(error) => {
+                let message = format!("Audio capture failed: {error}");
+                tracing::error!("{message}");
+                let _ = startup_tx.send(Err(message));
+                return;
+            }
+        };
+
+        let _ = startup_tx.send(Ok(()));
+
+        while !audio_token.is_cancelled() {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+
+        handle.stop();
+    });
+
+    match startup_rx.await {
+        Ok(Ok(())) => {}
+        Ok(Err(error)) => {
+            let _ = app.emit("engine:error", error);
+            finish_run(&manager).await;
+            let _ = app.emit("engine:status", "stopped");
+            return;
+        }
+        Err(_) => {
+            let _ = app.emit(
+                "engine:error",
+                "Audio capture thread exited before startup completed",
+            );
+            finish_run(&manager).await;
+            let _ = app.emit("engine:status", "stopped");
+            return;
+        }
+    }
+
+    tokio::spawn(async move {
+        while let Some(bytes) = pcm_rx.recv().await {
+            let _ = audio_tx_for_capture.send(bytes);
+        }
+    });
+
+    let app_caption = app.clone();
+    tokio::spawn(async move {
+        while let Some(event) = caption_rx.recv().await {
+            let item = CaptionItem {
+                sentence_id: event.sentence_id,
+                text: event.text,
+                translation: event.translation,
+                begin_time: event.begin_time,
+                end_time: event.end_time,
+                sentence_end: event.sentence_end,
+            };
+
+            caption_log.lock().await.update(item.clone());
+            let _ = app_caption.emit("caption:update", &item);
+        }
+    });
+
+    mark_running(&manager).await;
+    let _ = app.emit("engine:status", "running");
+
+    let mut retry = 0u32;
+    let delays = [1u64, 2, 4, 8, 16];
+
+    loop {
+        let result = client::run_session(
+            &api_key,
+            &config,
+            audio_tx.subscribe(),
+            caption_tx.clone(),
+            token.clone(),
+        )
+        .await;
+
+        match result {
+            Ok(()) => break,
+            Err(_) if token.is_cancelled() => break,
+            Err(error) => {
+                retry += 1;
+
+                if retry > 5 {
+                    let _ = app.emit("engine:error", format!("Failed after 5 retries: {error}"));
+                    break;
+                }
+
+                let delay = delays.get(retry as usize - 1).copied().unwrap_or(16);
+                tracing::warn!("Gummy reconnect attempt {retry}/5 in {delay}s: {error}");
+                let _ = app.emit("engine:error", format!("Reconnecting ({retry}/5)..."));
+                tokio::time::sleep(tokio::time::Duration::from_secs(delay)).await;
+            }
+        }
+    }
+
+    finish_run(&manager).await;
+    let _ = app.emit("engine:status", "stopped");
+}
+
+async fn mark_running(manager: &Arc<Mutex<EngineManager>>) {
+    manager.lock().await.status = EngineStatus::Running;
+}
+
+async fn finish_run(manager: &Arc<Mutex<EngineManager>>) {
+    let mut manager = manager.lock().await;
+    manager.status = EngineStatus::Stopped;
+    manager.cancel = None;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tokio_util::sync::CancellationToken;
+
+    #[test]
+    fn new_manager_is_stopped() {
+        let mgr = EngineManager::new();
+        assert_eq!(mgr.status, EngineStatus::Stopped);
+        assert!(mgr.cancel.is_none());
+    }
+
+    #[tokio::test]
+    async fn stop_without_start_is_noop() {
+        let mut mgr = EngineManager::new();
+        mgr.stop();
+        assert_eq!(mgr.status, EngineStatus::Stopped);
+    }
+
+    #[tokio::test]
+    async fn finish_run_resets_shared_state_and_clears_cancel() {
+        let manager = Arc::new(Mutex::new(EngineManager::new()));
+        let token = CancellationToken::new();
+
+        {
+            let mut guard = manager.lock().await;
+            guard.status = EngineStatus::Stopping;
+            guard.cancel = Some(token);
+        }
+
+        finish_run(&manager).await;
+
+        let guard = manager.lock().await;
+        assert_eq!(guard.status, EngineStatus::Stopped);
+        assert!(guard.cancel.is_none());
+    }
 }
