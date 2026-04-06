@@ -8,6 +8,8 @@ pub mod types;
 
 use std::sync::Arc;
 use tauri::Manager;
+// tokio::sync::Mutex is used here because commands hold the lock across .await points
+// (e.g., while awaiting WebSocket sends in engine_start/stop).
 use tokio::sync::Mutex;
 
 pub fn run() {

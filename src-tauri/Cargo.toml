@@ -38,7 +38,7 @@ tracing = "0.1"
 tracing-subscriber = "0.3"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-screencapturekit = "1"
+screencapturekit = "1.5"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 # cpal uses WASAPI on Windows; no extra dep needed for loopback
