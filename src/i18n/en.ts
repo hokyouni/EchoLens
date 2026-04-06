@@ -1,0 +1,10 @@
+export default {
+  engine: { start: 'Start', stop: 'Stop', starting: 'Starting…', running: 'Running', stopping: 'Stopping', stopped: 'Stopped' },
+  audio: { source: 'Audio Source', system: 'System Output', mic: 'Microphone' },
+  lang: { source: 'Recognition Language', target: 'Translation Target', auto: 'Auto Detect', none: 'No Translation' },
+  caption: { log: 'Caption Log', clear: 'Clear', exportSrt: 'Export SRT', exportJson: 'Export JSON' },
+  style: { editor: 'Caption Style', preview: 'Live Preview', presets: 'Presets', text: 'Text', bg: 'Background', window: 'Window', save: 'Save', reset: 'Reset to Default' },
+  settings: { general: 'General', advanced: 'Advanced', apiKey: 'API Key', apiKeySet: '● Configured', apiKeyUnset: '○ Not configured', apiKeyEdit: 'Edit', apiKeyClear: 'Clear', uiLang: 'UI Language', chunkMs: 'Chunk Size (ms)', vad: 'Client-side VAD', macBackend: 'macOS Audio Backend', sckit: 'ScreenCaptureKit', blackhole: 'BlackHole (experimental)' },
+  nav: { control: 'Control', log: 'Log', style: 'Style', general: 'General', advanced: 'Advanced' },
+  error: { noKey: 'Configure your API Key in General Settings first.', sckit: 'Screen Recording permission not granted. Go to System Settings -> Privacy & Security -> Screen Recording, or switch to BlackHole backend.' },
+}

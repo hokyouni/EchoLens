@@ -1,0 +1,14 @@
+:root {
+  --ivory: #faf9f5;
+  --ivory2: #f2f0ea;
+  --ivory3: #e8e5dc;
+  --slate: #141413;
+  --slate2: #3a3935;
+  --slate3: #6b6a66;
+  --clay: #d97757;
+  --clay-l: rgba(217, 119, 87, 0.12);
+  --sky: #6a9bcc;
+  --olive: #788c5d;
+  --fig: #c46686;
+  --border: rgba(20, 20, 19, 0.1);
+}

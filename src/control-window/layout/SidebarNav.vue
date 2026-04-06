@@ -1,0 +1,83 @@
+<template>
+  <nav class="sidebar">
+    <div class="nav-group-label">{{ t('engine.start') }}</div>
+    <RouterLink class="nav-item" to="/" active-class="active">
+      <span class="nav-icon">▶</span>{{ t('nav.control') }}
+    </RouterLink>
+    <RouterLink class="nav-item" to="/log" active-class="active">
+      <span class="nav-icon">📋</span>{{ t('nav.log') }}
+    </RouterLink>
+
+    <div class="nav-group-label nav-group-spaced">{{ t('settings.general') }}</div>
+    <RouterLink class="nav-item" to="/style" active-class="active">
+      <span class="nav-icon">✦</span>{{ t('nav.style') }}
+    </RouterLink>
+    <RouterLink class="nav-item" to="/general" active-class="active">
+      <span class="nav-icon">⚙</span>{{ t('nav.general') }}
+    </RouterLink>
+    <RouterLink class="nav-item" to="/advanced" active-class="active">
+      <span class="nav-icon">⬡</span>{{ t('nav.advanced') }}
+    </RouterLink>
+  </nav>
+</template>
+
+<script setup lang="ts">
+import { useI18n } from '../../i18n'
+
+const { t } = useI18n()
+</script>
+
+<style scoped>
+.sidebar {
+  width: 152px;
+  background: var(--ivory2);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem 0;
+  flex-shrink: 0;
+}
+
+.nav-group-label {
+  padding: 0.4rem 1rem 0.25rem;
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--slate3);
+  font-weight: 700;
+}
+
+.nav-group-spaced {
+  margin-top: 0.5rem;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.42rem 0.75rem;
+  margin: 0 0.35rem;
+  font-size: 0.8rem;
+  color: var(--slate2);
+  cursor: pointer;
+  border-radius: 7px;
+  text-decoration: none;
+  transition: background 0.1s;
+}
+
+.nav-item:hover {
+  background: var(--ivory3);
+}
+
+.nav-item.active {
+  background: var(--ivory3);
+  color: var(--clay);
+  font-weight: 600;
+}
+
+.nav-icon {
+  font-size: 0.78rem;
+  width: 15px;
+  text-align: center;
+}
+</style>

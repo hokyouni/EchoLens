@@ -1,0 +1,26 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import CaptionApp from '../caption-window/CaptionApp.vue'
+import ControlApp from '../control-window/ControlApp.vue'
+import EngineControl from '../control-window/views/EngineControl.vue'
+import CaptionLog from '../control-window/views/CaptionLog.vue'
+import CaptionStyleEditor from '../control-window/views/CaptionStyleEditor.vue'
+import GeneralSetting from '../control-window/views/GeneralSetting.vue'
+import AdvancedSetting from '../control-window/views/AdvancedSetting.vue'
+
+export const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    {
+      path: '/',
+      component: ControlApp,
+      children: [
+        { path: '', component: EngineControl },
+        { path: 'log', component: CaptionLog },
+        { path: 'style', component: CaptionStyleEditor },
+        { path: 'general', component: GeneralSetting },
+        { path: 'advanced', component: AdvancedSetting },
+      ],
+    },
+    { path: '/caption', component: CaptionApp },
+  ],
+})
