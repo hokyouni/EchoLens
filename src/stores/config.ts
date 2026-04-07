@@ -26,6 +26,7 @@ export const useConfigStore = defineStore('config', () => {
     caption_style: { ...DEFAULT_CAPTION_STYLE },
   })
   const hasApiKey = ref(false)
+  const keyError = ref<string | null>(null)
   const initialized = ref(false)
 
   async function load() {
@@ -49,13 +50,23 @@ export const useConfigStore = defineStore('config', () => {
   }
 
   async function setApiKey(key: string) {
-    await invoke('key_set', { key })
-    hasApiKey.value = true
+    keyError.value = null
+    try {
+      await invoke('key_set', { key })
+      hasApiKey.value = await invoke<boolean>('key_status')
+    } catch (err) {
+      keyError.value = err instanceof Error ? err.message : String(err)
+    }
   }
 
   async function deleteApiKey() {
-    await invoke('key_delete')
-    hasApiKey.value = false
+    keyError.value = null
+    try {
+      await invoke('key_delete')
+      hasApiKey.value = false
+    } catch (err) {
+      keyError.value = err instanceof Error ? err.message : String(err)
+    }
   }
 
   async function init() {
@@ -76,6 +87,7 @@ export const useConfigStore = defineStore('config', () => {
   return {
     config,
     hasApiKey,
+    keyError,
     load,
     save,
     updateCaptionStyle,

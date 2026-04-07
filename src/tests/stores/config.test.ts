@@ -1,0 +1,83 @@
+// @vitest-environment node
+
+import { createPinia, setActivePinia } from 'pinia'
+import { invoke } from '@tauri-apps/api/core'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+
+import { useConfigStore } from '../../stores/config'
+
+describe('useConfigStore — API key', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    vi.mocked(invoke).mockReset()
+  })
+
+  test('setApiKey sets hasApiKey true when key_status confirms storage', async () => {
+    vi.mocked(invoke)
+      .mockResolvedValueOnce(undefined) // key_set
+      .mockResolvedValueOnce(true)      // key_status
+    const store = useConfigStore()
+
+    await store.setApiKey('sk-test-123')
+
+    expect(store.hasApiKey).toBe(true)
+    expect(store.keyError).toBeNull()
+  })
+
+  test('setApiKey sets hasApiKey false when key_status returns false', async () => {
+    vi.mocked(invoke)
+      .mockResolvedValueOnce(undefined) // key_set
+      .mockResolvedValueOnce(false)     // key_status
+    const store = useConfigStore()
+
+    await store.setApiKey('sk-test-123')
+
+    expect(store.hasApiKey).toBe(false)
+    expect(store.keyError).toBeNull()
+  })
+
+  test('setApiKey stores error message and does not set hasApiKey when key_set throws', async () => {
+    vi.mocked(invoke).mockRejectedValueOnce(new Error('Keychain access denied'))
+    const store = useConfigStore()
+
+    await store.setApiKey('sk-test-123')
+
+    expect(store.keyError).toBe('Keychain access denied')
+    expect(store.hasApiKey).toBe(false)
+  })
+
+  test('setApiKey clears previous keyError on retry', async () => {
+    vi.mocked(invoke)
+      .mockRejectedValueOnce(new Error('first error'))
+    const store = useConfigStore()
+    await store.setApiKey('sk-test-123')
+    expect(store.keyError).toBe('first error')
+
+    vi.mocked(invoke)
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce(true)
+    await store.setApiKey('sk-test-456')
+
+    expect(store.keyError).toBeNull()
+    expect(store.hasApiKey).toBe(true)
+  })
+
+  test('deleteApiKey sets hasApiKey false and clears keyError on success', async () => {
+    vi.mocked(invoke).mockResolvedValueOnce(undefined)
+    const store = useConfigStore()
+
+    await store.deleteApiKey()
+
+    expect(store.hasApiKey).toBe(false)
+    expect(store.keyError).toBeNull()
+  })
+
+  test('deleteApiKey sets keyError when key_delete throws', async () => {
+    vi.mocked(invoke).mockRejectedValueOnce(new Error('Keychain locked'))
+    const store = useConfigStore()
+
+    await store.deleteApiKey()
+
+    expect(store.keyError).toBe('Keychain locked')
+  })
+})
