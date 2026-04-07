@@ -32,6 +32,8 @@
       <button class="btn-clay" @click="saveKey()">保存</button>
       <button class="btn-ghost" @click="cancelEdit()">取消</button>
     </div>
+
+    <p v-if="configStore.keyError" class="key-error">{{ configStore.keyError }}</p>
   </div>
 </template>
 
@@ -60,17 +62,20 @@ function onLangChange() {
 }
 
 async function saveKey() {
-  if (keyDraft.value.trim()) {
-    await configStore.setApiKey(keyDraft.value.trim())
-  }
+  if (!keyDraft.value.trim()) return
 
-  editingKey.value = false
-  keyDraft.value = ''
+  await configStore.setApiKey(keyDraft.value.trim())
+
+  if (!configStore.keyError) {
+    editingKey.value = false
+    keyDraft.value = ''
+  }
 }
 
 function cancelEdit() {
   editingKey.value = false
   keyDraft.value = ''
+  configStore.keyError = null
 }
 </script>
 
@@ -159,5 +164,12 @@ function cancelEdit() {
   font-size: 0.75rem;
   cursor: pointer;
   font-family: inherit;
+}
+
+.key-error {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--fig);
+  padding: 0.3rem 0.5rem;
 }
 </style>
