@@ -69,7 +69,7 @@ async function doExportJson() {
 .log-card {
   background: var(--ivory2);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   overflow: hidden;
   flex: 1;
   display: flex;
@@ -80,13 +80,13 @@ async function doExportJson() {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0.55rem 0.85rem;
+  padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--border);
   background: var(--ivory3);
 }
 
 .log-title {
-  font-size: 0.62rem;
+  font-size: var(--text-2xs);
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--slate3);
@@ -95,17 +95,21 @@ async function doExportJson() {
 
 .log-actions {
   display: flex;
-  gap: 0.4rem;
+  gap: var(--space-1);
 }
 
 .log-btn {
-  font-size: 0.7rem;
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--text-xs);
   color: var(--slate3);
   background: var(--ivory2);
   border: 1px solid var(--border);
-  border-radius: 5px;
-  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-sm);
+  height: var(--btn-h-sm);
+  padding: 0 var(--btn-px-sm);
   cursor: pointer;
+  font-family: inherit;
 }
 
 .log-btn:hover {
@@ -116,20 +120,20 @@ async function doExportJson() {
 .log-body {
   flex: 1;
   overflow-y: auto;
-  padding: 0.5rem 0;
+  padding: var(--space-2) 0;
 }
 
 .log-empty {
   text-align: center;
   color: var(--slate3);
-  font-size: 0.8rem;
+  font-size: var(--text-md);
   padding: 2rem;
 }
 
 .log-row {
   display: flex;
-  gap: 0.75rem;
-  padding: 0.3rem 0.85rem;
+  gap: var(--space-4);
+  padding: var(--space-1) var(--space-4);
   border-bottom: 1px solid rgba(20, 20, 19, 0.05);
 }
 
@@ -138,7 +142,7 @@ async function doExportJson() {
 }
 
 .log-time {
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   color: var(--slate3);
   flex-shrink: 0;
   font-family: monospace;
@@ -146,13 +150,13 @@ async function doExportJson() {
 }
 
 .log-text {
-  font-size: 0.78rem;
+  font-size: var(--text-md);
   color: var(--slate2);
   line-height: 1.45;
 }
 
 .log-trans {
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   color: var(--sky);
 }
 </style>
