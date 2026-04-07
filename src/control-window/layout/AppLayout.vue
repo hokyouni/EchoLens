@@ -18,15 +18,15 @@ import SidebarNav from './SidebarNav.vue'
   background: var(--ivory);
   color: var(--slate);
   font-family: -apple-system, 'PingFang SC', 'SF Pro Text', sans-serif;
-  font-size: 14px;
+  font-size: var(--text-md);
 }
 
 .main-content {
   flex: 1;
-  padding: 1.25rem;
+  padding: var(--space-5) var(--space-6);
   overflow: auto;
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
+  gap: var(--space-4);
 }
 </style>

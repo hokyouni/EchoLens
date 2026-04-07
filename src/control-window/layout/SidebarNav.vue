@@ -29,18 +29,18 @@ const { t } = useI18n()
 
 <style scoped>
 .sidebar {
-  width: 152px;
+  width: 168px;
   background: var(--ivory2);
   border-right: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  padding: 0.75rem 0;
+  padding: var(--space-3) 0;
   flex-shrink: 0;
 }
 
 .nav-group-label {
-  padding: 0.4rem 1rem 0.25rem;
-  font-size: 0.6rem;
+  padding: var(--space-2) var(--space-5) var(--space-1);
+  font-size: var(--text-2xs);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--slate3);
@@ -48,19 +48,19 @@ const { t } = useI18n()
 }
 
 .nav-group-spaced {
-  margin-top: 0.5rem;
+  margin-top: var(--space-2);
 }
 
 .nav-item {
   display: flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.42rem 0.75rem;
-  margin: 0 0.35rem;
-  font-size: 0.8rem;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  margin: 0 var(--space-2);
+  font-size: var(--text-md);
   color: var(--slate2);
   cursor: pointer;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   text-decoration: none;
   transition: background 0.1s;
 }
@@ -76,8 +76,8 @@ const { t } = useI18n()
 }
 
 .nav-icon {
-  font-size: 0.78rem;
-  width: 15px;
+  font-size: var(--text-md);
+  width: 16px;
   text-align: center;
 }
 </style>
