@@ -246,22 +246,22 @@ function hexToRgb(hex: string) {
 .editor-layout {
   display: grid;
   grid-template-columns: 1fr 340px;
-  gap: 1.25rem;
+  gap: var(--space-5);
   align-items: start;
 }
 
 .preview-panel {
   border: 1.5px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-xl);
   overflow: hidden;
   background: var(--ivory2);
 }
 
 .preview-header {
-  padding: 0.65rem 1rem;
+  padding: var(--space-2) var(--space-5);
   border-bottom: 1px solid var(--border);
   background: var(--ivory3);
-  font-size: 0.65rem;
+  font-size: var(--text-2xs);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--slate3);
@@ -273,20 +273,20 @@ function hexToRgb(hex: string) {
 
 .preview-live {
   color: var(--olive);
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
 }
 
 .preset-row {
-  padding: 0.85rem 1rem;
+  padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--border);
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-2);
   flex-wrap: wrap;
   align-items: center;
 }
 
 .preset-label {
-  font-size: 0.62rem;
+  font-size: var(--text-2xs);
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--slate3);
@@ -294,14 +294,18 @@ function hexToRgb(hex: string) {
 }
 
 .preset-chip {
-  padding: 0.28rem 0.75rem;
-  border-radius: 20px;
+  display: inline-flex;
+  align-items: center;
+  height: var(--btn-h-sm);
+  padding: 0 var(--btn-px-md);
+  border-radius: 100px;
   border: 1.5px solid var(--border);
   background: var(--ivory);
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   color: var(--slate2);
   cursor: pointer;
   transition: all 0.12s;
+  font-family: inherit;
 }
 
 .preset-chip:hover {
@@ -333,12 +337,12 @@ function hexToRgb(hex: string) {
   right: 20px;
   bottom: 40px;
   background: rgba(255, 255, 255, 0.15);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   display: flex;
   align-items: center;
   justify-content: center;
   color: rgba(255, 255, 255, 0.3);
-  font-size: 0.72rem;
+  font-size: var(--text-sm);
 }
 
 .preview-caption {
@@ -364,7 +368,7 @@ function hexToRgb(hex: string) {
 
 .settings-panel {
   border: 1.5px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-xl);
   overflow: hidden;
   background: var(--ivory2);
 }
@@ -378,8 +382,8 @@ function hexToRgb(hex: string) {
 }
 
 .section-toggle {
-  padding: 0.75rem 1rem;
-  font-size: 0.78rem;
+  padding: var(--space-3) var(--space-5);
+  font-size: var(--text-md);
   font-weight: 600;
   color: var(--slate2);
   cursor: pointer;
@@ -394,27 +398,27 @@ function hexToRgb(hex: string) {
 }
 
 .section-body {
-  padding: 0.25rem 1rem 0.85rem;
+  padding: var(--space-1) var(--space-5) var(--space-3);
   display: flex;
   flex-direction: column;
-  gap: 0.7rem;
+  gap: var(--space-2);
 }
 
 .ctrl-row {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-3);
 }
 
 .ctrl-label {
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   color: var(--slate3);
   width: 80px;
   flex-shrink: 0;
 }
 
 .ctrl-value {
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   color: var(--clay);
   width: 52px;
   text-align: right;
@@ -441,12 +445,12 @@ input[type='range']::-webkit-slider-thumb {
 }
 
 .perf-note {
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   color: var(--fig);
   background: rgba(196, 102, 134, 0.08);
   border: 1px solid rgba(196, 102, 134, 0.2);
-  border-radius: 6px;
-  padding: 0.4rem 0.65rem;
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
   display: none;
 }
 
@@ -455,19 +459,22 @@ input[type='range']::-webkit-slider-thumb {
 }
 
 .reset-row {
-  padding: 0.75rem 1rem;
+  padding: var(--space-3) var(--space-5);
   border-top: 1px solid var(--border);
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .btn {
+  display: inline-flex;
+  align-items: center;
   border: none;
   cursor: pointer;
-  border-radius: 7px;
-  font-size: 0.76rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
   font-weight: 600;
-  padding: 0.4rem 0.9rem;
+  height: var(--btn-h-md);
+  padding: 0 var(--btn-px-md);
   font-family: inherit;
   transition: all 0.12s;
 }
