@@ -3,7 +3,7 @@ use crate::audio;
 use crate::gummy::client::{self, CaptionEvent};
 use crate::types::{AppConfig, CaptionItem};
 use std::sync::Arc;
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::{broadcast, mpsc, oneshot, Mutex};
 use tokio_util::sync::CancellationToken;
 
@@ -156,6 +156,9 @@ async fn run_engine(
 
     mark_running(&manager).await;
     let _ = app.emit("engine:status", "running");
+    if let Some(caption_win) = app.get_webview_window("caption") {
+        let _ = caption_win.show();
+    }
 
     let mut retry = 0u32;
     let delays = [1u64, 2, 4, 8, 16];
@@ -191,6 +194,9 @@ async fn run_engine(
 
     finish_run(&manager).await;
     let _ = app.emit("engine:status", "stopped");
+    if let Some(caption_win) = app.get_webview_window("caption") {
+        let _ = caption_win.hide();
+    }
 }
 
 async fn mark_running(manager: &Arc<Mutex<EngineManager>>) {

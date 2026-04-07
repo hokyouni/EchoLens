@@ -35,16 +35,17 @@ export const useCaptionStore = defineStore('caption', () => {
 
   function updateFromEvent(item: CaptionItem) {
     const existingIndex = findLastSentenceIndex(log.value, item.sentence_id)
+    const isNewSentence = existingIndex < 0
 
-    if (existingIndex >= 0) {
-      log.value[existingIndex] = item
-    } else {
+    if (isNewSentence) {
       log.value.push(item)
+    } else {
+      log.value[existingIndex] = item
     }
 
     current.value = item
 
-    if (item.sentence_end) {
+    if (isNewSentence || item.sentence_end) {
       previous.value = findPreviousCompleteSentence(log.value, item.sentence_id)
     }
   }
