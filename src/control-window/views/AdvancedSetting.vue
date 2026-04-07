@@ -45,28 +45,28 @@ const isMacos = navigator.platform.toLowerCase().includes('mac')
 .settings-list {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: var(--space-2);
 }
 
 .setting-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: var(--space-5);
   background: var(--ivory2);
   border: 1px solid var(--border);
-  border-radius: 9px;
-  padding: 0.65rem 0.9rem;
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
 }
 
 .setting-label {
-  font-size: 0.78rem;
+  font-size: var(--text-md);
   color: var(--slate2);
   font-weight: 500;
 }
 
 .setting-desc {
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   color: var(--slate3);
   margin-top: 2px;
 }
@@ -74,7 +74,7 @@ const isMacos = navigator.platform.toLowerCase().includes('mac')
 .ctrl-inline {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 input[type='range'] {
@@ -97,7 +97,7 @@ input[type='range']::-webkit-slider-thumb {
 }
 
 .ctrl-val {
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   color: var(--clay);
   width: 44px;
 }
@@ -106,7 +106,7 @@ input[type='range']::-webkit-slider-thumb {
   background: transparent;
   border: none;
   color: var(--slate2);
-  font-size: 0.8rem;
+  font-size: var(--text-md);
   outline: none;
   cursor: pointer;
   font-family: inherit;
