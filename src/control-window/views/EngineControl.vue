@@ -88,22 +88,22 @@ function onTranslationChange() {
 .status-card {
   background: var(--ivory2);
   border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 0.85rem 1rem;
+  border-radius: var(--radius-lg);
+  padding: var(--space-3) var(--space-4);
   display: flex;
   align-items: center;
-  gap: 0.85rem;
+  gap: var(--space-4);
 }
 
 .status-indicator {
-  width: 32px;
-  height: 32px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   background: var(--ivory3);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.9rem;
+  font-size: var(--text-lg);
   flex-shrink: 0;
 }
 
@@ -116,15 +116,15 @@ function onTranslationChange() {
 }
 
 .status-title {
-  font-size: 0.85rem;
+  font-size: var(--text-lg);
   font-weight: 600;
   color: var(--slate);
 }
 
 .status-sub {
-  font-size: 0.72rem;
+  font-size: var(--text-sm);
   color: var(--slate3);
-  margin-top: 1px;
+  margin-top: 2px;
 }
 
 .status-error {
@@ -134,31 +134,31 @@ function onTranslationChange() {
 .config-row {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
-  gap: 0.6rem;
-  margin-top: 0.85rem;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
 }
 
 .config-card {
   background: var(--ivory2);
   border: 1px solid var(--border);
-  border-radius: 9px;
-  padding: 0.6rem 0.75rem;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
 }
 
 .config-label {
-  font-size: 0.62rem;
+  font-size: var(--text-2xs);
   text-transform: uppercase;
   letter-spacing: 0.07em;
   color: var(--slate3);
   font-weight: 700;
-  margin-bottom: 0.35rem;
+  margin-bottom: var(--space-1);
 }
 
 .config-card select {
   background: transparent;
   border: none;
   color: var(--slate2);
-  font-size: 0.8rem;
+  font-size: var(--text-md);
   width: 100%;
   outline: none;
   cursor: pointer;
@@ -166,12 +166,15 @@ function onTranslationChange() {
 }
 
 .btn {
+  display: inline-flex;
+  align-items: center;
   border: none;
   cursor: pointer;
-  border-radius: 8px;
-  font-size: 0.78rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-md);
   font-weight: 600;
-  padding: 0.45rem 1.1rem;
+  height: var(--btn-h-md);
+  padding: 0 var(--btn-px-md);
   transition: all 0.15s;
   font-family: inherit;
 }
@@ -197,6 +200,6 @@ function onTranslationChange() {
   border: none;
   cursor: pointer;
   color: var(--slate3);
-  font-size: 0.8rem;
+  font-size: var(--text-md);
 }
 </style>
