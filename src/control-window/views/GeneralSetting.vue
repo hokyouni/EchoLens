@@ -83,7 +83,7 @@ function cancelEdit() {
 .settings-list {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: var(--space-2);
 }
 
 .setting-row {
@@ -92,12 +92,12 @@ function cancelEdit() {
   justify-content: space-between;
   background: var(--ivory2);
   border: 1px solid var(--border);
-  border-radius: 9px;
-  padding: 0.65rem 0.9rem;
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
 }
 
 .setting-label {
-  font-size: 0.78rem;
+  font-size: var(--text-md);
   color: var(--slate2);
   font-weight: 500;
 }
@@ -106,7 +106,7 @@ function cancelEdit() {
   background: transparent;
   border: none;
   color: var(--slate2);
-  font-size: 0.8rem;
+  font-size: var(--text-md);
   outline: none;
   cursor: pointer;
   font-family: inherit;
@@ -114,26 +114,27 @@ function cancelEdit() {
 
 .key-area {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-2);
   align-items: center;
 }
 
 .key-status {
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   color: var(--slate3);
 }
 
 .key-input-row {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .key-input {
   flex: 1;
   border: 1.5px solid var(--border);
-  border-radius: 7px;
-  padding: 0.4rem 0.75rem;
-  font-size: 0.8rem;
+  border-radius: var(--radius-sm);
+  height: var(--input-h-md);
+  padding: 0 var(--input-px);
+  font-size: var(--text-md);
   background: var(--ivory);
   color: var(--slate);
   outline: none;
@@ -145,31 +146,37 @@ function cancelEdit() {
 }
 
 .btn-ghost {
+  display: inline-flex;
+  align-items: center;
   background: var(--ivory3);
   color: var(--slate2);
   border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 0.28rem 0.65rem;
-  font-size: 0.75rem;
+  border-radius: var(--radius-sm);
+  height: var(--btn-h-sm);
+  padding: 0 var(--btn-px-sm);
+  font-size: var(--text-sm);
   cursor: pointer;
   font-family: inherit;
 }
 
 .btn-clay {
+  display: inline-flex;
+  align-items: center;
   background: var(--clay);
   color: #fff;
   border: none;
-  border-radius: 6px;
-  padding: 0.28rem 0.65rem;
-  font-size: 0.75rem;
+  border-radius: var(--radius-sm);
+  height: var(--btn-h-sm);
+  padding: 0 var(--btn-px-sm);
+  font-size: var(--text-sm);
   cursor: pointer;
   font-family: inherit;
 }
 
 .key-error {
   margin: 0;
-  font-size: 0.75rem;
+  font-size: var(--text-sm);
   color: var(--fig);
-  padding: 0.3rem 0.5rem;
+  padding: var(--space-1) var(--space-2);
 }
 </style>
