@@ -1,4 +1,5 @@
 :root {
+  /* ── Colour palette (unchanged) ── */
   --ivory: #faf9f5;
   --ivory2: #f2f0ea;
   --ivory3: #e8e5dc;
@@ -11,4 +12,77 @@
   --olive: #788c5d;
   --fig: #c46686;
   --border: rgba(20, 20, 19, 0.1);
+
+  /* ── Typography ── */
+  --text-2xs: 11px;   /* group labels, uppercase caps  */
+  --text-xs:  12px;   /* small secondary labels        */
+  --text-sm:  13px;   /* sub-titles, captions, errors  */
+  --text-md:  14px;   /* body, buttons, nav, inputs    */
+  --text-lg:  15px;   /* card / section titles         */
+  --text-xl:  17px;   /* view headings (reserved)      */
+
+  /* ── Spacing (4-px grid) ── */
+  --space-1:  4px;
+  --space-2:  6px;
+  --space-3:  8px;
+  --space-4:  12px;
+  --space-5:  16px;
+  --space-6:  20px;
+  --space-8:  24px;
+
+  /* ── Buttons ── */
+  --btn-h-sm:   28px;
+  --btn-h-md:   32px;
+  --btn-h-lg:   36px;
+  --btn-px-sm:  10px;
+  --btn-px-md:  14px;
+  --btn-px-lg:  18px;
+
+  /* ── Inputs ── */
+  --input-h-sm: 30px;
+  --input-h-md: 34px;
+  --input-px:   10px;
+
+  /* ── Border radius ── */
+  --radius-sm:  6px;
+  --radius-md:  9px;
+  --radius-lg:  12px;
+  --radius-xl:  16px;
+}
+
+/* ── Windows HiDPI: scale text tokens by DPI tier ── */
+/* 125 % display scaling */
+@media (-webkit-device-pixel-ratio: 1.25) {
+  :root {
+    --text-2xs: 12px;
+    --text-xs:  13px;
+    --text-sm:  14px;
+    --text-md:  15px;
+    --text-lg:  16px;
+    --text-xl:  18px;
+  }
+}
+
+/* 150 % display scaling */
+@media (-webkit-device-pixel-ratio: 1.5) {
+  :root {
+    --text-2xs: 12px;
+    --text-xs:  13px;
+    --text-sm:  14px;
+    --text-md:  15px;
+    --text-lg:  17px;
+    --text-xl:  19px;
+  }
+}
+
+/* 200 % display scaling (Retina / 4 K) */
+@media (-webkit-device-pixel-ratio: 2) {
+  :root {
+    --text-2xs: 12px;
+    --text-xs:  13px;
+    --text-sm:  14px;
+    --text-md:  15px;
+    --text-lg:  16px;
+    --text-xl:  18px;
+  }
 }
