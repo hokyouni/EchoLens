@@ -80,4 +80,29 @@ describe('useConfigStore — API key', () => {
 
     expect(store.keyError).toBe('Keychain locked')
   })
+
+  test('load keeps the app usable when key_status fails', async () => {
+    vi.mocked(invoke)
+      .mockResolvedValueOnce({
+        audio_source: 'microphone',
+        macos_audio_backend: 'screen_capture_kit',
+        source_language: 'ja',
+        translation_enabled: true,
+        target_language: 'en',
+        caption_style: { font_size: 1.3 },
+        ui_language: 'en',
+        chunk_ms: 200,
+        vad_enabled: true,
+        max_end_silence_ms: 900,
+      })
+      .mockRejectedValueOnce(new Error('Keychain locked'))
+    const store = useConfigStore()
+
+    await store.load()
+
+    expect(store.config.audio_source).toBe('microphone')
+    expect(store.config.caption_style.font_size).toBe(1.3)
+    expect(store.hasApiKey).toBe(false)
+    expect(store.keyError).toBe('Keychain locked')
+  })
 })

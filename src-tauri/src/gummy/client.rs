@@ -144,12 +144,15 @@ async fn handle_event(event: ServerEvent, tx: &mpsc::Sender<CaptionEvent>) {
         return;
     };
 
-    let Some(transcription) = payload.output.transcription else {
+    let Some(output) = payload.output else {
         return;
     };
 
-    let translation = payload
-        .output
+    let Some(transcription) = output.transcription else {
+        return;
+    };
+
+    let translation = output
         .translations
         .as_ref()
         .and_then(|translations| translations.first())

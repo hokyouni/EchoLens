@@ -33,6 +33,20 @@ export const useCaptionStore = defineStore('caption', () => {
   const previous = ref<CaptionItem | null>(null)
   const initialized = ref(false)
 
+  function clearState() {
+    log.value = []
+    current.value = null
+    previous.value = null
+  }
+
+  function hydrateLog(items: CaptionItem[]) {
+    log.value = [...items]
+    current.value = items.length > 0 ? items[items.length - 1] : null
+    previous.value = current.value
+      ? findPreviousCompleteSentence(items, current.value.sentence_id)
+      : null
+  }
+
   function updateFromEvent(item: CaptionItem) {
     const existingIndex = findLastSentenceIndex(log.value, item.sentence_id)
     const isNewSentence = existingIndex < 0
@@ -52,9 +66,7 @@ export const useCaptionStore = defineStore('caption', () => {
 
   async function clear() {
     await invoke('caption_log_clear')
-    log.value = []
-    current.value = null
-    previous.value = null
+    clearState()
   }
 
   async function exportSrt() {
@@ -75,12 +87,23 @@ export const useCaptionStore = defineStore('caption', () => {
     await listen<CaptionItem>('caption:update', (event) => {
       updateFromEvent(event.payload)
     })
+
+    await listen('caption:clear', () => {
+      clearState()
+    })
+
+    const snapshot = await invoke<CaptionItem[]>('caption_log_get')
+
+    if (log.value.length === 0 && snapshot.length > 0) {
+      hydrateLog(snapshot)
+    }
   }
 
   return {
     log,
     current,
     previous,
+    hydrateLog,
     updateFromEvent,
     clear,
     exportSrt,

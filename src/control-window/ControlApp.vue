@@ -1,6 +1,8 @@
 <template>
   <AppLayout>
-    <RouterView />
+    <RouterView v-slot="{ Component }">
+      <component :is="Component" class="control-view" />
+    </RouterView>
   </AppLayout>
 </template>
 
@@ -17,10 +19,12 @@ const captionStore = useCaptionStore()
 const configStore = useConfigStore()
 
 onMounted(async () => {
+  await Promise.all([
+    configStore.init(),
+    engineStore.init(),
+    captionStore.init(),
+  ])
   await configStore.load()
-  await engineStore.init()
-  await captionStore.init()
-  await configStore.init()
 })
 </script>
 
@@ -33,5 +37,15 @@ body,
   margin: 0;
   padding: 0;
   height: 100%;
+  background: var(--shell-bg);
+  font-family: var(--font-ui);
+  color: var(--ink);
+}
+
+.control-view {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 0;
 }
 </style>

@@ -11,14 +11,19 @@ import CaptionOverlay from './CaptionOverlay.vue'
 import StyleProvider from './StyleProvider.vue'
 import { useCaptionStore } from '../stores/caption'
 import { useConfigStore } from '../stores/config'
+import { useEngineStore } from '../stores/engine'
 
 const captionStore = useCaptionStore()
 const configStore = useConfigStore()
+const engineStore = useEngineStore()
 
 onMounted(async () => {
+  await Promise.all([
+    configStore.init(),
+    captionStore.init(),
+    engineStore.init(),
+  ])
   await configStore.load()
-  await configStore.init()
-  await captionStore.init()
 })
 </script>
 

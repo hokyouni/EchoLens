@@ -6,6 +6,7 @@ import { beforeEach, expect, test } from 'vitest'
 
 import CaptionOverlay from '../../caption-window/CaptionOverlay.vue'
 import { useCaptionStore } from '../../stores/caption'
+import { useEngineStore } from '../../stores/engine'
 
 beforeEach(() => setActivePinia(createPinia()))
 
@@ -41,7 +42,16 @@ test('shows translation when present', () => {
   expect(wrapper.text()).toContain('Hello')
 })
 
-test('shows nothing when current is null', () => {
+test('shows a waiting placeholder while running before the first caption arrives', () => {
+  const engineStore = useEngineStore()
+  engineStore.setStatus('running')
+
+  const wrapper = mount(CaptionOverlay)
+
+  expect(wrapper.find('[data-testid="caption-placeholder"]').exists()).toBe(true)
+})
+
+test('shows nothing when current is null and engine is stopped', () => {
   const wrapper = mount(CaptionOverlay)
 
   expect(wrapper.find('.caption-main').exists()).toBe(false)

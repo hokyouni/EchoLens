@@ -1,6 +1,6 @@
 [package]
 name = "echolens"
-version = "0.2.0"
+version = "0.2.3"
 edition = "2021"
 
 [lib]
@@ -38,7 +38,7 @@ serde_json = "1"
 
 # Utils
 uuid = { version = "1", features = ["v4"] }
-keyring = "3"
+keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native"] }
 thiserror = "1"
 tracing = "0.1"
 tracing-subscriber = "0.3"

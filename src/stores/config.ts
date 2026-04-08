@@ -4,7 +4,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
 import { setLang, type Lang } from '../i18n'
-import type { AppConfig, CaptionStyle } from '../types'
+import type { AppConfig, CaptionPosition, CaptionStyle } from '../types'
 import { DEFAULT_CAPTION_STYLE } from '../types'
 
 const DEFAULT_CONFIG: AppConfig = {
@@ -29,15 +29,42 @@ export const useConfigStore = defineStore('config', () => {
   const keyError = ref<string | null>(null)
   const initialized = ref(false)
 
+  function normalizeError(error: unknown) {
+    return error instanceof Error ? error.message : String(error)
+  }
+
+  function applyConfig(nextConfig: AppConfig) {
+    config.value = {
+      ...DEFAULT_CONFIG,
+      ...nextConfig,
+      caption_style: {
+        ...DEFAULT_CAPTION_STYLE,
+        ...nextConfig.caption_style,
+      },
+    }
+  }
+
+  async function refreshApiKeyStatus() {
+    keyError.value = null
+
+    try {
+      hasApiKey.value = await invoke<boolean>('key_status')
+    } catch (error) {
+      hasApiKey.value = false
+      keyError.value = normalizeError(error)
+    }
+  }
+
   async function load() {
-    config.value = await invoke<AppConfig>('config_get')
-    hasApiKey.value = await invoke<boolean>('key_status')
+    applyConfig(await invoke<AppConfig>('config_get'))
+    await refreshApiKeyStatus()
     setLang(config.value.ui_language as Lang)
   }
 
   async function save() {
     await invoke('config_set', { config: config.value })
     await emit('style:update', config.value.caption_style)
+    await emit<CaptionPosition>('overlay:position-sync', config.value.caption_style.position)
   }
 
   async function updateCaptionStyle(style: Partial<CaptionStyle>) {
@@ -51,21 +78,24 @@ export const useConfigStore = defineStore('config', () => {
 
   async function setApiKey(key: string) {
     keyError.value = null
+
     try {
       await invoke('key_set', { key })
-      hasApiKey.value = await invoke<boolean>('key_status')
-    } catch (err) {
-      keyError.value = err instanceof Error ? err.message : String(err)
+      await refreshApiKeyStatus()
+    } catch (error) {
+      hasApiKey.value = false
+      keyError.value = normalizeError(error)
     }
   }
 
   async function deleteApiKey() {
     keyError.value = null
+
     try {
       await invoke('key_delete')
       hasApiKey.value = false
-    } catch (err) {
-      keyError.value = err instanceof Error ? err.message : String(err)
+    } catch (error) {
+      keyError.value = normalizeError(error)
     }
   }
 
@@ -93,6 +123,7 @@ export const useConfigStore = defineStore('config', () => {
     updateCaptionStyle,
     setApiKey,
     deleteApiKey,
+    refreshApiKeyStatus,
     init,
   }
 })

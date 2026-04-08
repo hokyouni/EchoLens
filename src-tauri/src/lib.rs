@@ -34,6 +34,7 @@ pub fn run() {
             commands::key_delete,
             commands::key_status,
             commands::caption_log_clear,
+            commands::caption_log_get,
             commands::caption_export_srt,
             commands::caption_export_json,
         ])

@@ -126,7 +126,7 @@ pub struct ResultOutput {
 
 #[derive(Deserialize, Debug, Clone)]
 pub struct ResultPayload {
-    pub output: ResultOutput,
+    pub output: Option<ResultOutput>,
 }
 
 #[derive(Deserialize, Debug, Clone)]
@@ -167,26 +167,13 @@ mod tests {
         let event: ServerEvent = serde_json::from_str(json).unwrap();
         assert_eq!(event.header.event, "result-generated");
 
-        let transcription = event
-            .payload
-            .as_ref()
-            .unwrap()
-            .output
-            .transcription
-            .as_ref()
-            .unwrap();
+        let output = event.payload.as_ref().unwrap().output.as_ref().unwrap();
+        let transcription = output.transcription.as_ref().unwrap();
         assert_eq!(transcription.sentence_id, 3);
         assert_eq!(transcription.text, "识别出的文本");
         assert!(!transcription.sentence_end);
 
-        let translation = &event
-            .payload
-            .as_ref()
-            .unwrap()
-            .output
-            .translations
-            .as_ref()
-            .unwrap()[0];
+        let translation = &output.translations.as_ref().unwrap()[0];
         assert_eq!(translation.text, "Recognized text");
         assert_eq!(translation.lang, "en");
     }
@@ -203,6 +190,15 @@ mod tests {
         let json = r#"{"header": {"task_id": "abc", "event": "task-finished"}, "payload": {"output": {}}}"#;
         let event: ServerEvent = serde_json::from_str(json).unwrap();
         assert_eq!(event.header.event, "task-finished");
+    }
+
+    #[test]
+    fn parse_task_finished_with_usage_payload() {
+        // Server sends usage stats without an output field; must not panic.
+        let json = r#"{"header": {"task_id": "abc", "event": "task-finished"}, "payload": {"usage": {"input_duration": 5000}}}"#;
+        let event: ServerEvent = serde_json::from_str(json).unwrap();
+        assert_eq!(event.header.event, "task-finished");
+        assert!(event.payload.unwrap().output.is_none());
     }
 
     #[test]

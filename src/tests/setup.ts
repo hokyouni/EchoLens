@@ -6,7 +6,7 @@ class ResizeObserverMock {
   unobserve = vi.fn()
   disconnect = vi.fn()
 }
-global.ResizeObserver = ResizeObserverMock as unknown as typeof ResizeObserver
+vi.stubGlobal('ResizeObserver', ResizeObserverMock)
 
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: vi.fn().mockResolvedValue(null),

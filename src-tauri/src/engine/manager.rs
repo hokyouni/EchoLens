@@ -69,6 +69,8 @@ async fn run_engine(
     caption_log: Arc<Mutex<CaptionLog>>,
 ) {
     let _ = app.emit("engine:status", "starting");
+    reset_caption_state(&caption_log, &app).await;
+    show_caption_window(&app);
 
     let (audio_tx, _) = broadcast::channel::<Vec<u8>>(64);
     let (caption_tx, mut caption_rx) = mpsc::channel::<CaptionEvent>(64);
@@ -118,6 +120,7 @@ async fn run_engine(
             let _ = app.emit("engine:error", error);
             finish_run(&manager).await;
             let _ = app.emit("engine:status", "stopped");
+            hide_caption_window(&app);
             return;
         }
         Err(_) => {
@@ -127,6 +130,7 @@ async fn run_engine(
             );
             finish_run(&manager).await;
             let _ = app.emit("engine:status", "stopped");
+            hide_caption_window(&app);
             return;
         }
     }
@@ -156,9 +160,6 @@ async fn run_engine(
 
     mark_running(&manager).await;
     let _ = app.emit("engine:status", "running");
-    if let Some(caption_win) = app.get_webview_window("caption") {
-        let _ = caption_win.show();
-    }
 
     let mut retry = 0u32;
     let delays = [1u64, 2, 4, 8, 16];
@@ -187,16 +188,17 @@ async fn run_engine(
                 let delay = delays.get(retry as usize - 1).copied().unwrap_or(16);
                 tracing::warn!("Gummy reconnect attempt {retry}/5 in {delay}s: {error}");
                 let _ = app.emit("engine:error", format!("Reconnecting ({retry}/5)..."));
-                tokio::time::sleep(tokio::time::Duration::from_secs(delay)).await;
+                tokio::select! {
+                    _ = token.cancelled() => break,
+                    _ = tokio::time::sleep(tokio::time::Duration::from_secs(delay)) => {}
+                }
             }
         }
     }
 
     finish_run(&manager).await;
     let _ = app.emit("engine:status", "stopped");
-    if let Some(caption_win) = app.get_webview_window("caption") {
-        let _ = caption_win.hide();
-    }
+    hide_caption_window(&app);
 }
 
 async fn mark_running(manager: &Arc<Mutex<EngineManager>>) {
@@ -207,6 +209,23 @@ async fn finish_run(manager: &Arc<Mutex<EngineManager>>) {
     let mut manager = manager.lock().await;
     manager.status = EngineStatus::Stopped;
     manager.cancel = None;
+}
+
+async fn reset_caption_state(caption_log: &Arc<Mutex<CaptionLog>>, app: &AppHandle) {
+    caption_log.lock().await.clear();
+    let _ = app.emit("caption:clear", ());
+}
+
+fn show_caption_window(app: &AppHandle) {
+    if let Some(caption_win) = app.get_webview_window("caption") {
+        let _ = caption_win.show();
+    }
+}
+
+fn hide_caption_window(app: &AppHandle) {
+    if let Some(caption_win) = app.get_webview_window("caption") {
+        let _ = caption_win.hide();
+    }
 }
 
 #[cfg(test)]

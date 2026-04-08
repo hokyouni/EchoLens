@@ -1,8 +1,8 @@
 use crate::config as cfg_module;
 use crate::credentials;
-use crate::types::AppConfig;
+use crate::types::{AppConfig, CaptionItem};
 use std::sync::Arc;
-use tauri::{AppHandle, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::Mutex;
 
 pub type EngineState = Arc<Mutex<crate::engine::manager::EngineManager>>;
@@ -73,10 +73,21 @@ pub async fn key_status() -> Result<bool, String> {
 }
 
 #[tauri::command]
-pub async fn caption_log_clear(state: State<'_, EngineState>) -> Result<(), String> {
+pub async fn caption_log_clear(
+    app: AppHandle,
+    state: State<'_, EngineState>,
+) -> Result<(), String> {
     let manager = state.lock().await;
     manager.caption_log.lock().await.clear();
+    let _ = app.emit("caption:clear", ());
     Ok(())
+}
+
+#[tauri::command]
+pub async fn caption_log_get(state: State<'_, EngineState>) -> Result<Vec<CaptionItem>, String> {
+    let manager = state.lock().await;
+    let log = manager.caption_log.lock().await;
+    Ok(log.items.clone())
 }
 
 #[tauri::command]

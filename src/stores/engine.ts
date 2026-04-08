@@ -5,6 +5,10 @@ import { computed, ref } from 'vue'
 
 import type { EngineStatus } from '../types'
 
+function normalizeError(error: unknown) {
+  return error instanceof Error ? error.message : String(error)
+}
+
 export const useEngineStore = defineStore('engine', () => {
   const status = ref<EngineStatus>('stopped')
   const errorMessage = ref('')
@@ -57,6 +61,12 @@ export const useEngineStore = defineStore('engine', () => {
     await listen<string>('engine:error', (event) => {
       errorMessage.value = event.payload
     })
+
+    try {
+      setStatus(await invoke<EngineStatus>('engine_status'))
+    } catch (error) {
+      errorMessage.value = normalizeError(error)
+    }
   }
 
   return {

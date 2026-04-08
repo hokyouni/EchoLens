@@ -3,6 +3,12 @@ import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
 
 import type { CaptionPosition } from '../types'
 
+declare global {
+  interface Window {
+    __TAURI__?: unknown
+  }
+}
+
 /**
  * Get the caption overlay window instance
  */
