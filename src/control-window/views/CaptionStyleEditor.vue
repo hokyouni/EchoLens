@@ -44,8 +44,8 @@
         <h2>{{ t('style.text') }}</h2>
         <div class="ctrl-row">
           <span class="ctrl-label">字号</span>
-          <input v-model.number="style.font_size" type="range" min="0.7" max="2.0" step="0.05" @input="save()" />
-          <span class="ctrl-value">{{ style.font_size.toFixed(2) }}rem</span>
+          <input v-model.number="style.font_size" type="range" min="1.0" max="4.0" step="0.1" @input="save()" />
+          <span class="ctrl-value">{{ style.font_size.toFixed(1) }}rem</span>
         </div>
         <div class="ctrl-row">
           <span class="ctrl-label">原文颜色</span>

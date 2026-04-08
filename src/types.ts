@@ -50,7 +50,7 @@ export interface AppConfig {
 
 export const DEFAULT_CAPTION_STYLE: CaptionStyle = {
   font_family: 'system-ui',
-  font_size: 1.5,
+  font_size: 2.0,
   font_weight: 500,
   text_color: '#ffffff',
   trans_color: '#6A9BCC',
