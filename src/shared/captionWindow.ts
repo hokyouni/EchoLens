@@ -92,13 +92,8 @@ export async function syncCurrentCaptionWindowPosition(position: CaptionPosition
     }
 
     const windowHandle = getCurrentWindow()
-
-    if (position.type === 'floating') {
-      const { PhysicalPosition } = await import('@tauri-apps/api/window')
-      await windowHandle.setPosition(new PhysicalPosition(position.x, position.y))
-    }
-    // Dock modes (top_dock, bottom_dock) rely on native window placement
-    // and are handled separately by the backend / window setup
+    const { PhysicalPosition } = await import('@tauri-apps/api/window')
+    await windowHandle.setPosition(new PhysicalPosition(position.x, position.y))
   } catch {
     // Silently fail
   }

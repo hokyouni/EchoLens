@@ -48,8 +48,6 @@ pub struct CaptionStyle {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum CaptionPosition {
-    TopDock,
-    BottomDock,
     Floating { x: i32, y: i32 },
 }
 
@@ -141,8 +139,8 @@ mod tests {
         let json = serde_json::to_string(&pos).unwrap();
         assert_eq!(json, r#"{"type":"floating","x":100,"y":200}"#);
 
-        let back: CaptionPosition = serde_json::from_str(r#"{"type":"top_dock"}"#).unwrap();
-        assert_eq!(back, CaptionPosition::TopDock);
+        let back: CaptionPosition = serde_json::from_str(r#"{"type":"floating","x":50,"y":80}"#).unwrap();
+        assert_eq!(back, CaptionPosition::Floating { x: 50, y: 80 });
     }
 
     #[test]
@@ -209,7 +207,7 @@ mod tests {
                 "border_radius":16,
                 "padding_h":24,
                 "padding_v":10,
-                "position":{"type":"bottom_dock"},
+                "position":{"type":"floating","x":100,"y":200},
                 "max_width":640,
                 "show_prev":false,
                 "show_translation":true
@@ -242,7 +240,7 @@ mod tests {
                     border_radius: 16,
                     padding_h: 24,
                     padding_v: 10,
-                    position: CaptionPosition::BottomDock,
+                    position: CaptionPosition::Floating { x: 100, y: 200 },
                     max_width: 640,
                     show_prev: false,
                     show_translation: true,

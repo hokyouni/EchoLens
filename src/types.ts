@@ -11,10 +11,7 @@ export interface CaptionItem {
   sentence_end: boolean
 }
 
-export type CaptionPosition =
-  | { type: 'top_dock' }
-  | { type: 'bottom_dock' }
-  | { type: 'floating'; x: number; y: number }
+export type CaptionPosition = { type: 'floating'; x: number; y: number }
 
 export interface CaptionStyle {
   font_family: string
