@@ -35,6 +35,14 @@ async function onRailLeave() {
   }
 }
 
+async function startResizeLeft() {
+  await windowHandle.startResizeDragging('left')
+}
+
+async function startResizeRight() {
+  await windowHandle.startResizeDragging('right')
+}
+
 onMounted(async () => {
   isAlwaysOnTop.value = await windowHandle.isAlwaysOnTop()
 })
@@ -60,6 +68,8 @@ onMounted(async () => {
         {{ isAlwaysOnTop ? '▲' : '—' }}
       </button>
     </aside>
+    <div class="resize-handle resize-left" @mousedown="startResizeLeft"></div>
+    <div class="resize-handle resize-right" @mousedown="startResizeRight"></div>
   </div>
 </template>
 
@@ -127,5 +137,21 @@ onMounted(async () => {
 
 .rail-btn:hover {
   background: rgba(255, 255, 255, 0.1);
+}
+
+.resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  cursor: ew-resize;
+}
+
+.resize-left {
+  left: 0;
+}
+
+.resize-right {
+  right: 0;
 }
 </style>
