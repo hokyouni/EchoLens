@@ -9,5 +9,5 @@ export default {
   error: { noKey: 'Configure your API Key in General Settings first.', sckit: 'Screen Recording permission not granted. Go to System Settings -> Privacy & Security -> Screen Recording, or switch to BlackHole backend.' },
   mic: { permissionDenied: 'Microphone permission denied. Please allow EchoLens to access microphone in System Settings.' },
   windows: { systemAudioNotSupported: 'System Output audio capture is not supported on Windows. Use a virtual audio cable (e.g., VB-Cable) and select Microphone instead.' },
-  debug: { title: 'Debug Log', clear: 'Clear', copyAll: 'Copy All' },
+  debug: { title: 'Debug Log', clear: 'Clear', copyAll: 'Copy All', all: 'All' },
 }

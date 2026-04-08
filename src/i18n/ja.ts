@@ -9,5 +9,5 @@ export default {
   error: { noKey: '一般設定で API キーを設定してください。', sckit: '画面収録の権限がありません。システム設定 -> プライバシーとセキュリティ -> 画面収録、または BlackHole に切り替えてください。' },
   mic: { permissionDenied: 'マイクの許可がありません。システム設定でEchoLensのマイクアクセスを許可してください。' },
   windows: { systemAudioNotSupported: 'Windowsではシステム出力オーディオのキャプチャはサポートされていません。仮想オーディオケーブル（VB-Cableなど）を使用し、マイク入力を選択してください。' },
-  debug: { title: 'デバッグログ', clear: 'クリア', copyAll: 'すべてコピー' },
+  debug: { title: 'デバッグログ', clear: 'クリア', copyAll: 'すべてコピー', all: 'すべて' },
 }

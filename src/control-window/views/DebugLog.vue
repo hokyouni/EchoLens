@@ -1,20 +1,27 @@
 <script setup lang="ts">
-import { onMounted, computed } from 'vue'
+import { onMounted, computed, ref } from 'vue'
 import { useDebugStore } from '../../stores/debug'
 import { useI18n } from '../../i18n'
 
 const debugStore = useDebugStore()
 const { t } = useI18n()
 
-const formattedLogs = computed(() => {
-  return debugStore.logs.map((log) => ({
+type LevelFilter = 'all' | 'info' | 'warn' | 'error'
+const LEVELS: LevelFilter[] = ['all', 'info', 'warn', 'error']
+
+const levelFilter = ref<LevelFilter>('all')
+
+const filteredLogs = computed(() => {
+  const logs = debugStore.logs.map((log) => ({
     ...log,
     time: new Date(log.ts).toLocaleTimeString(),
   }))
+  if (levelFilter.value === 'all') return logs
+  return logs.filter((log) => log.level === levelFilter.value)
 })
 
 function copyAll() {
-  const text = debugStore.logs
+  const text = filteredLogs.value
     .map((l) => `[${l.level}] ${new Date(l.ts).toISOString()}: ${l.msg}`)
     .join('\n')
   navigator.clipboard.writeText(text)
@@ -29,6 +36,16 @@ onMounted(() => {
   <div class="debug-page">
     <header class="debug-header">
       <h1>{{ t('debug.title') }}</h1>
+      <div class="debug-filters">
+        <button
+          v-for="level in LEVELS"
+          :key="level"
+          :class="{ active: levelFilter === level }"
+          @click="levelFilter = level"
+        >
+          {{ level === 'all' ? t('debug.all') : level }}
+        </button>
+      </div>
       <div class="debug-actions">
         <button @click="debugStore.clearLogs">{{ t('debug.clear') }}</button>
         <button @click="copyAll">{{ t('debug.copyAll') }}</button>
@@ -36,7 +53,7 @@ onMounted(() => {
     </header>
     <div class="log-list">
       <div
-        v-for="(log, i) in formattedLogs"
+        v-for="(log, i) in filteredLogs"
         :key="i"
         class="log-entry"
         :class="`log-${log.level}`"
@@ -51,10 +68,9 @@ onMounted(() => {
 
 <style scoped>
 .debug-page {
-  padding: 24px;
-  height: 100%;
   display: flex;
   flex-direction: column;
+  height: 100%;
 }
 
 .debug-header {
@@ -67,6 +83,26 @@ onMounted(() => {
 .debug-header h1 {
   font-size: 1.25rem;
   font-weight: 600;
+}
+
+.debug-filters {
+  display: flex;
+  gap: 4px;
+}
+
+.debug-filters button {
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  background: white;
+  cursor: pointer;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.debug-filters button.active {
+  background: #333;
+  color: white;
 }
 
 .debug-actions {
