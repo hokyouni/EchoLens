@@ -106,13 +106,28 @@ pub async fn caption_export_json(state: State<'_, EngineState>) -> Result<String
 
 #[tauri::command]
 pub async fn check_mic_permission() -> Result<String, String> {
-    // On macOS, check microphone permission status
     #[cfg(target_os = "macos")]
     {
-        // Use CoreAudio to check permission
-        // Returns: "granted", "denied", "not_determined"
-        // For now, we'll use a simple approach
-        Ok("granted".to_string()) // Placeholder - actual implementation requires CoreAudio
+        use objc2_av_foundation::{AVAuthorizationStatus, AVCaptureDevice, AVMediaTypeAudio};
+
+        // SAFETY: AVMediaTypeAudio is a static constant defined by AVFoundation framework.
+        // The authorizationStatusForMediaType method is a thread-safe class method that
+        // queries the system's authorization status.
+        let status = unsafe {
+            let media_type = AVMediaTypeAudio
+                .as_ref()
+                .ok_or_else(|| "AVMediaTypeAudio not available".to_string())?;
+            AVCaptureDevice::authorizationStatusForMediaType(media_type)
+        };
+
+        let status_str = match status {
+            AVAuthorizationStatus::NotDetermined => "not_determined",
+            AVAuthorizationStatus::Restricted | AVAuthorizationStatus::Denied => "denied",
+            AVAuthorizationStatus::Authorized => "granted",
+            _ => "unknown",
+        };
+
+        Ok(status_str.to_string())
     }
     #[cfg(not(target_os = "macos"))]
     {
