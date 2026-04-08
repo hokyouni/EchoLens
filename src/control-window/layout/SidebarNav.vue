@@ -1,83 +1,130 @@
 <template>
-  <nav class="sidebar">
-    <div class="nav-group-label">{{ t('engine.start') }}</div>
-    <RouterLink class="nav-item" to="/" active-class="active">
-      <span class="nav-icon">▶</span>{{ t('nav.control') }}
-    </RouterLink>
-    <RouterLink class="nav-item" to="/log" active-class="active">
-      <span class="nav-icon">📋</span>{{ t('nav.log') }}
-    </RouterLink>
+  <nav class="nav-rail">
+    <div class="brand-mark">EL</div>
 
-    <div class="nav-group-label nav-group-spaced">{{ t('settings.general') }}</div>
-    <RouterLink class="nav-item" to="/style" active-class="active">
-      <span class="nav-icon">✦</span>{{ t('nav.style') }}
-    </RouterLink>
-    <RouterLink class="nav-item" to="/general" active-class="active">
-      <span class="nav-icon">⚙</span>{{ t('nav.general') }}
-    </RouterLink>
-    <RouterLink class="nav-item" to="/advanced" active-class="active">
-      <span class="nav-icon">⬡</span>{{ t('nav.advanced') }}
-    </RouterLink>
+    <span class="status-dot" :class="engineStore.status" />
+
+    <div class="nav-items">
+      <RouterLink class="nav-item" to="/" active-class="is-active" :title="t('nav.control')">
+        <span class="nav-num">01</span>
+        <span class="nav-label">控制</span>
+      </RouterLink>
+      <RouterLink class="nav-item" to="/style" active-class="is-active" :title="t('nav.style')">
+        <span class="nav-num">02</span>
+        <span class="nav-label">样式</span>
+      </RouterLink>
+      <RouterLink class="nav-item" to="/log" active-class="is-active" :title="t('nav.log')">
+        <span class="nav-num">03</span>
+        <span class="nav-label">日志</span>
+      </RouterLink>
+      <RouterLink class="nav-item" to="/general" active-class="is-active" :title="t('nav.general')">
+        <span class="nav-num">04</span>
+        <span class="nav-label">通用</span>
+      </RouterLink>
+      <RouterLink class="nav-item" to="/advanced" active-class="is-active" :title="t('nav.advanced')">
+        <span class="nav-num">05</span>
+        <span class="nav-label">高级</span>
+      </RouterLink>
+    </div>
   </nav>
 </template>
 
 <script setup lang="ts">
 import { useI18n } from '../../i18n'
+import { useEngineStore } from '../../stores/engine'
 
 const { t } = useI18n()
+const engineStore = useEngineStore()
 </script>
 
 <style scoped>
-.sidebar {
-  width: 168px;
-  background: var(--ivory2);
-  border-right: 1px solid var(--border);
+.nav-rail {
   display: flex;
   flex-direction: column;
-  padding: var(--space-3) 0;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-5) 0 var(--space-6);
+  background: linear-gradient(180deg, rgba(255, 249, 241, 0.82), rgba(247, 238, 224, 0.74));
+  border-right: 1px solid var(--line);
+  width: 72px;
+  box-sizing: border-box;
+}
+
+.brand-mark {
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--accent), var(--sky));
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xs);
+  font-weight: 800;
+  letter-spacing: 0.08em;
   flex-shrink: 0;
 }
 
-.nav-group-label {
-  padding: var(--space-2) var(--space-5) var(--space-1);
-  font-size: var(--text-2xs);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: var(--slate3);
-  font-weight: 700;
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--muted-soft);
+  flex-shrink: 0;
 }
 
-.nav-group-spaced {
-  margin-top: var(--space-2);
+.status-dot.running {
+  background: var(--olive);
+}
+
+.status-dot.starting,
+.status-dot.stopping {
+  background: var(--accent);
+}
+
+.nav-items {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  padding: 0 var(--space-2);
+  box-sizing: border-box;
 }
 
 .nav-item {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-  margin: 0 var(--space-2);
-  font-size: var(--text-md);
-  color: var(--slate2);
-  cursor: pointer;
-  border-radius: var(--radius-sm);
+  gap: 2px;
+  width: 56px;
+  padding: var(--space-2) 0;
+  border-radius: var(--radius-lg);
   text-decoration: none;
-  transition: background 0.1s;
+  color: var(--muted);
+  transition: background 0.15s ease, color 0.15s ease;
 }
 
 .nav-item:hover {
-  background: var(--ivory3);
+  background: var(--state-hover);
+  color: var(--ink-soft);
 }
 
-.nav-item.active {
-  background: var(--ivory3);
-  color: var(--clay);
+.nav-item.is-active {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.nav-num {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.nav-label {
+  font-size: var(--text-2xs);
   font-weight: 600;
-}
-
-.nav-icon {
-  font-size: var(--text-md);
-  width: 16px;
-  text-align: center;
+  letter-spacing: 0.02em;
 }
 </style>
