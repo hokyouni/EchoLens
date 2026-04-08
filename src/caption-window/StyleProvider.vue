@@ -22,9 +22,8 @@ function applyStyle() {
   root.style.setProperty('--cap-prev-opacity', String(style.prev_opacity ?? DEFAULT_CAPTION_STYLE.prev_opacity))
   root.style.setProperty('--cap-bg-color', style.bg_color || DEFAULT_CAPTION_STYLE.bg_color)
   root.style.setProperty('--cap-bg-opacity', String(style.bg_opacity ?? DEFAULT_CAPTION_STYLE.bg_opacity))
-  const blurValue = (style.blur_radius ?? DEFAULT_CAPTION_STYLE.blur_radius) > 0
-    ? `blur(${style.blur_radius}px)`
-    : 'none'
+  const blurRadius = style.blur_radius ?? DEFAULT_CAPTION_STYLE.blur_radius
+  const blurValue = blurRadius > 0 ? `blur(${blurRadius}px)` : 'none'
   root.style.setProperty('--cap-blur', blurValue)
   root.style.setProperty('--cap-radius', `${style.border_radius ?? DEFAULT_CAPTION_STYLE.border_radius}px`)
   root.style.setProperty('--cap-pad-h', `${style.padding_h ?? DEFAULT_CAPTION_STYLE.padding_h}px`)
@@ -32,13 +31,10 @@ function applyStyle() {
   root.style.setProperty('--cap-max-width', `${style.max_width ?? DEFAULT_CAPTION_STYLE.max_width}px`)
 }
 
-// Write defaults synchronously on mount (before config loads)
-onMounted(() => {
-  applyStyle()
-})
+// Apply styles synchronously during setup (before first paint)
+applyStyle()
 
-// Update when config changes
-watchEffect(() => {
-  applyStyle()
-})
+// Re-apply after mount and when config changes
+onMounted(() => applyStyle())
+watchEffect(() => applyStyle())
 </script>
