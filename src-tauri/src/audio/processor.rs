@@ -24,7 +24,6 @@ pub fn merge_to_mono(samples: &[i16], channels: usize) -> Result<Vec<i16>, Strin
 }
 
 /// Resample mono f32 samples from src_rate to 16000 Hz using linear interpolation.
-/// For production quality, use rubato::SincFixedIn instead (see rubato_resample).
 pub fn linear_resample(input: &[f32], src_rate: u32, dst_rate: u32) -> Result<Vec<f32>, String> {
     if src_rate == 0 {
         return Err("source sample rate must be non-zero".into());

@@ -29,7 +29,6 @@ futures-util = "0.3"
 
 # Audio
 cpal = "0.15"
-rubato = "0.15"
 webrtc-vad = "0.4"
 
 # Serde
