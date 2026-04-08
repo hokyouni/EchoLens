@@ -1,5 +1,7 @@
 use crate::types::CaptionItem;
 
+const MAX_ITEMS: usize = 1000;
+
 pub struct CaptionLog {
     pub items: Vec<CaptionItem>,
 }
@@ -18,6 +20,11 @@ impl CaptionLog {
             self.items[pos] = item;
         } else {
             self.items.push(item);
+            // Prune oldest entries if we exceed the limit
+            if self.items.len() > MAX_ITEMS {
+                let excess = self.items.len() - MAX_ITEMS;
+                self.items.drain(0..excess);
+            }
         }
     }
 
@@ -66,5 +73,33 @@ mod tests {
         log.update(item(1, "x", true));
         log.clear();
         assert!(log.items.is_empty());
+    }
+
+    #[test]
+    fn prunes_oldest_when_exceeds_max_items() {
+        let mut log = CaptionLog::new();
+        // Add MAX_ITEMS + 10 items
+        for i in 0..(MAX_ITEMS + 10) {
+            log.update(item(i as u32, &format!("text {}", i), true));
+        }
+        // Should be capped at MAX_ITEMS
+        assert_eq!(log.items.len(), MAX_ITEMS);
+        // Oldest entries should be removed, so we should have items 10..1010
+        assert_eq!(log.items[0].sentence_id, 10);
+        assert_eq!(log.items.last().unwrap().sentence_id, (MAX_ITEMS + 9) as u32);
+    }
+
+    #[test]
+    fn update_in_place_does_not_trigger_pruning() {
+        let mut log = CaptionLog::new();
+        // Add MAX_ITEMS items
+        for i in 0..MAX_ITEMS {
+            log.update(item(i as u32, &format!("text {}", i), false));
+        }
+        assert_eq!(log.items.len(), MAX_ITEMS);
+        // Update an existing item should not change size
+        log.update(item(0, "updated", true));
+        assert_eq!(log.items.len(), MAX_ITEMS);
+        assert_eq!(log.items[0].text, "updated");
     }
 }
