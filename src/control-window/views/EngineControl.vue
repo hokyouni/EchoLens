@@ -29,8 +29,8 @@
         <button v-else class="btn-secondary" disabled>
           {{ t(`engine.${engineStore.status}`) }}
         </button>
-        <button class="btn-secondary" :disabled="engineStore.status === 'stopped'" @click="showOverlay()">
-          显示字幕窗
+        <button class="btn-secondary" :disabled="engineStore.status === 'stopped'" @click="toggleCaptionWindow()">
+          {{ overlayVisible ? '关闭字幕窗' : '显示字幕窗' }}
         </button>
       </div>
 
@@ -122,6 +122,7 @@ import { useDebugStore } from '../../stores/debug'
 import { useEngineStore } from '../../stores/engine'
 import {
   getCaptionWindow,
+  hideCaptionWindow,
   showCaptionWindow,
 } from '../../shared/captionWindow'
 import type { CaptionPosition } from '../../types'
@@ -185,8 +186,12 @@ async function setOverlayPosition(type: CaptionPosition['type']) {
   await refreshOverlayState()
 }
 
-async function showOverlay() {
-  await showCaptionWindow()
+async function toggleCaptionWindow() {
+  if (overlayVisible.value) {
+    await hideCaptionWindow()
+  } else {
+    await showCaptionWindow()
+  }
   await refreshOverlayState()
 }
 
