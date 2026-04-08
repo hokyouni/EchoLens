@@ -26,7 +26,16 @@ pub async fn engine_start(
 
 #[tauri::command]
 pub async fn engine_stop(state: State<'_, EngineState>) -> Result<(), String> {
-    state.lock().await.stop().await;
+    // First, signal cancellation while holding the lock
+    let task_handle = {
+        let mut manager = state.lock().await;
+        manager.stop().await;
+        manager.take_task_handle()
+    };
+    // Then, wait for the task without holding the lock to avoid deadlock
+    if let Some(handle) = task_handle {
+        let _ = handle.await;
+    }
     Ok(())
 }
 

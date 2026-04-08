@@ -89,12 +89,12 @@ impl EngineManager {
             self.status = EngineStatus::Stopping;
             token.cancel();
         }
+    }
 
-        // Wait for the engine task to complete
-        if let Some(handle) = self.task_handle.take() {
-            // Ignore the result since we're just waiting for completion
-            let _ = handle.await;
-        }
+    /// Take the task handle for waiting outside the mutex lock.
+    /// This is used to avoid deadlock when stopping the engine.
+    pub fn take_task_handle(&mut self) -> Option<JoinHandle<()>> {
+        self.task_handle.take()
     }
 }
 
