@@ -3,7 +3,9 @@ import { ref, computed, onMounted } from 'vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useCaptionStore } from '../stores/caption'
 import { hideCaptionWindow, focusControlWindow } from '../shared/captionWindow'
+import { useI18n } from '../i18n'
 
+const { t } = useI18n()
 const captionStore = useCaptionStore()
 const windowHandle = getCurrentWindow()
 
@@ -99,10 +101,11 @@ onMounted(async () => {
   align-items: center;
   text-align: center;
   padding: 16px;
-  background: color-mix(in srgb, var(--cap-bg-color, #0a0a0a) calc(var(--cap-bg-opacity, 0.78) * 100%), transparent);
+  background: var(--cap-bg-color, rgba(10, 10, 10, 0.78));
   color: var(--cap-text-color, #ffffff);
   font-size: var(--cap-font-size, 1rem);
   overflow: hidden;
+  -webkit-app-region: drag;
 }
 
 .caption-previous {
@@ -139,6 +142,7 @@ onMounted(async () => {
   background: rgba(0, 0, 0, 0.6);
   opacity: 0;
   transition: opacity 0.15s ease;
+  -webkit-app-region: no-drag;
 }
 
 .caption-page:hover .rail {
@@ -169,6 +173,7 @@ onMounted(async () => {
   bottom: 0;
   width: 4px;
   cursor: ew-resize;
+  -webkit-app-region: no-drag;
 }
 
 .resize-left {
