@@ -8,5 +8,6 @@ export default {
   nav: { control: '控制', log: '字幕记录', style: '字幕样式', general: '通用', advanced: '高级', debug: '调试' },
   error: { noKey: '请先在通用设置中配置 API Key', sckit: '未获得屏幕录制权限。请前往系统设置 -> 隐私与安全性 -> 屏幕录制，或切换为 BlackHole 后端。' },
   mic: { permissionDenied: '麦克风权限未授权，请在系统设置中允许 EchoLens 访问麦克风' },
+  windows: { systemAudioNotSupported: 'Windows 不支持系统输出音频采集。请使用虚拟音频线（如 VB-Cable）并选择麦克风输入。' },
   debug: { title: '调试日志', clear: '清空', copyAll: '复制全部' },
 }

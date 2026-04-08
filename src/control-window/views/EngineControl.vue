@@ -44,6 +44,10 @@
       <span>{{ t('mic.permissionDenied') }}</span>
     </div>
 
+    <div v-if="showWindowsSystemAudioWarning" class="mic-banner">
+      <span>{{ t('windows.systemAudioNotSupported') }}</span>
+    </div>
+
     <section class="config-row">
       <div class="config-card">
         <span class="config-label">音频来源</span>
@@ -130,6 +134,12 @@ const { t } = useI18n()
 const overlayAlwaysOnTop = ref(true)
 const overlayVisible = ref(false)
 const micPermission = ref<'granted' | 'denied' | 'not_determined'>('granted')
+
+const isWindows = navigator.platform.toLowerCase().includes('win')
+
+const showWindowsSystemAudioWarning = computed(() => {
+  return isWindows && configStore.config.audio_source === 'system_output'
+})
 
 const vuLevel = computed(() => {
   const level = debugStore.audioLevel
