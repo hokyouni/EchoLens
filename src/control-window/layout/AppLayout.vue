@@ -13,7 +13,8 @@ import SidebarNav from './SidebarNav.vue'
 
 <style scoped>
 .app-layout {
-  display: flex;
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
   height: 100vh;
   background: var(--ivory);
   color: var(--slate);
@@ -22,7 +23,6 @@ import SidebarNav from './SidebarNav.vue'
 }
 
 .main-content {
-  flex: 1;
   padding: var(--space-5) var(--space-6);
   overflow: auto;
   display: flex;
