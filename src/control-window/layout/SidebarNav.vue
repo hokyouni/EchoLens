@@ -25,6 +25,10 @@
         <span class="nav-num">05</span>
         <span class="nav-label">高级</span>
       </RouterLink>
+      <RouterLink class="nav-item" to="/debug" active-class="is-active" title="调试">
+        <span class="nav-num">06</span>
+        <span class="nav-label">调试</span>
+      </RouterLink>
     </div>
   </nav>
 </template>

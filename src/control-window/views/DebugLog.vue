@@ -1,0 +1,112 @@
+<script setup lang="ts">
+import { onMounted, computed } from 'vue'
+import { useDebugStore } from '../../stores/debug'
+
+const debugStore = useDebugStore()
+
+const formattedLogs = computed(() => {
+  return debugStore.logs.map((log) => ({
+    ...log,
+    time: new Date(log.ts * 1000).toLocaleTimeString(),
+  }))
+})
+
+function copyAll() {
+  const text = debugStore.logs
+    .map((l) => `[${l.level}] ${new Date(l.ts * 1000).toISOString()}: ${l.msg}`)
+    .join('\n')
+  navigator.clipboard.writeText(text)
+}
+
+onMounted(() => {
+  debugStore.init()
+})
+</script>
+
+<template>
+  <div class="debug-page">
+    <header class="debug-header">
+      <h1>调试日志</h1>
+      <div class="debug-actions">
+        <button @click="debugStore.clearLogs">清空</button>
+        <button @click="copyAll">复制全部</button>
+      </div>
+    </header>
+    <div class="log-list">
+      <div
+        v-for="(log, i) in formattedLogs"
+        :key="i"
+        class="log-entry"
+        :class="`log-${log.level}`"
+      >
+        <span class="log-time">{{ log.time }}</span>
+        <span class="log-level">[{{ log.level }}]</span>
+        <span class="log-msg">{{ log.msg }}</span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.debug-page {
+  padding: 24px;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.debug-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.debug-header h1 {
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.debug-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.debug-actions button {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  background: white;
+  cursor: pointer;
+}
+
+.log-list {
+  flex: 1;
+  overflow-y: auto;
+  font-family: monospace;
+  font-size: 12px;
+  background: #1a1a1a;
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.log-entry {
+  padding: 4px 0;
+  display: flex;
+  gap: 8px;
+}
+
+.log-info { color: #ccc; }
+.log-warn { color: #f5a623; }
+.log-error { color: #ff5f56; }
+
+.log-time {
+  color: #666;
+  flex-shrink: 0;
+}
+
+.log-level {
+  flex-shrink: 0;
+  width: 60px;
+}
+</style>
