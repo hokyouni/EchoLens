@@ -85,11 +85,18 @@ function onLangChange() {
 }
 
 async function saveKey() {
-  if (!keyDraft.value.trim()) {
+  const key = keyDraft.value.trim()
+  if (!key) {
     return
   }
 
-  await configStore.setApiKey(keyDraft.value.trim())
+  // Validate format: DashScope keys start with "sk-"
+  if (!key.startsWith('sk-')) {
+    configStore.keyError = t('settings.invalidKeyFormat')
+    return
+  }
+
+  await configStore.setApiKey(key)
 
   if (!configStore.keyError) {
     editingKey.value = false
