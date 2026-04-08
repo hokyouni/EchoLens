@@ -36,11 +36,11 @@ async function onRailLeave() {
 }
 
 async function startResizeLeft() {
-  await windowHandle.startResizeDragging('left')
+  await windowHandle.startResizeDragging('West')
 }
 
 async function startResizeRight() {
-  await windowHandle.startResizeDragging('right')
+  await windowHandle.startResizeDragging('East')
 }
 
 onMounted(async () => {
