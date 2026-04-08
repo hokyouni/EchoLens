@@ -5,27 +5,27 @@
     <span class="status-dot" :class="engineStore.status" />
 
     <div class="nav-items">
-      <RouterLink class="nav-item" to="/" active-class="is-active" :title="t('nav.control')">
+      <RouterLink class="nav-item" to="/" exact-active-class="is-active" :title="t('nav.control')">
         <span class="nav-icon">▶</span>
         <span class="nav-label">{{ t('nav.control') }}</span>
       </RouterLink>
-      <RouterLink class="nav-item" to="/style" active-class="is-active" :title="t('nav.style')">
+      <RouterLink class="nav-item" to="/style" exact-active-class="is-active" :title="t('nav.style')">
         <span class="nav-icon">✎</span>
         <span class="nav-label">{{ t('nav.style') }}</span>
       </RouterLink>
-      <RouterLink class="nav-item" to="/log" active-class="is-active" :title="t('nav.log')">
+      <RouterLink class="nav-item" to="/log" exact-active-class="is-active" :title="t('nav.log')">
         <span class="nav-icon">☰</span>
         <span class="nav-label">{{ t('nav.log') }}</span>
       </RouterLink>
-      <RouterLink class="nav-item" to="/general" active-class="is-active" :title="t('nav.general')">
+      <RouterLink class="nav-item" to="/general" exact-active-class="is-active" :title="t('nav.general')">
         <span class="nav-icon">⚙</span>
         <span class="nav-label">{{ t('nav.general') }}</span>
       </RouterLink>
-      <RouterLink class="nav-item" to="/advanced" active-class="is-active" :title="t('nav.advanced')">
+      <RouterLink class="nav-item" to="/advanced" exact-active-class="is-active" :title="t('nav.advanced')">
         <span class="nav-icon">⚒</span>
         <span class="nav-label">{{ t('nav.advanced') }}</span>
       </RouterLink>
-      <RouterLink class="nav-item" to="/debug" active-class="is-active" :title="t('nav.debug')">
+      <RouterLink class="nav-item" to="/debug" exact-active-class="is-active" :title="t('nav.debug')">
         <span class="nav-icon">◉</span>
         <span class="nav-label">{{ t('nav.debug') }}</span>
       </RouterLink>
