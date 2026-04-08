@@ -46,3 +46,13 @@ test('shows nothing when current is null', () => {
 
   expect(wrapper.find('.caption-main').exists()).toBe(false)
 })
+
+test('pin button calls setIgnoreCursorEvents', async () => {
+  const { getCurrentWindow } = await import('@tauri-apps/api/window')
+  const windowHandle = getCurrentWindow()
+
+  const wrapper = mount(CaptionOverlay)
+  await wrapper.find('[data-testid="btn-pin"]').trigger('click')
+
+  expect(windowHandle.setIgnoreCursorEvents).toHaveBeenCalledWith(true)
+})
