@@ -99,7 +99,7 @@ onUnmounted(() => {
 
 <template>
   <div class="caption-page">
-    <div class="caption-body" data-tauri-drag-region role="log" aria-live="polite">
+    <div class="caption-body" @mousedown="windowHandle.startDragging()" role="log" aria-live="polite">
       <div v-if="previousCaption" class="caption-previous">
         <span class="caption-text">{{ previousCaption.text }}</span>
         <span v-if="previousCaption.translation" class="caption-translation">
@@ -152,7 +152,7 @@ onUnmounted(() => {
   color: var(--cap-text-color, #ffffff);
   font-size: var(--cap-font-size, 1rem);
   overflow: hidden;
-  -webkit-app-region: drag;
+  cursor: grab;
 }
 
 .caption-previous {
@@ -189,7 +189,6 @@ onUnmounted(() => {
   background: rgba(0, 0, 0, 0.6);
   opacity: 0;
   transition: opacity 0.15s ease;
-  -webkit-app-region: no-drag;
 }
 
 .caption-page:hover .rail,
@@ -221,7 +220,6 @@ onUnmounted(() => {
   bottom: 0;
   width: 4px;
   cursor: ew-resize;
-  -webkit-app-region: no-drag;
 }
 
 .resize-left {
