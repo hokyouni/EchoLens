@@ -5,6 +5,9 @@
         <span class="status-pill" :class="engineStore.status">{{ t(`engine.${engineStore.status}`) }}</span>
         <span class="status-note">API Key {{ configStore.hasApiKey ? '已就绪' : '未配置' }}</span>
         <span class="status-note">字幕窗 {{ overlayVisible ? '已显示' : '已隐藏' }}</span>
+        <div v-if="engineStore.isRunning" class="vu-meter">
+          <span v-for="i in 5" :key="i" class="vu-bar" :class="{ active: i <= vuLevel + 1 }"></span>
+        </div>
       </div>
       <div class="status-actions">
         <button
@@ -36,6 +39,10 @@
         <button class="ghost-btn" @click="engineStore.clearError()">关闭</button>
       </div>
     </section>
+
+    <div v-if="micPermission === 'denied'" class="mic-banner">
+      <span>麦克风权限未授权，请在系统偏好设置中允许 EchoLens 访问麦克风</span>
+    </div>
 
     <section class="config-row">
       <div class="config-card">
@@ -101,10 +108,13 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+
+import { invoke } from '@tauri-apps/api/core'
 
 import { useI18n } from '../../i18n'
 import { useConfigStore } from '../../stores/config'
+import { useDebugStore } from '../../stores/debug'
 import { useEngineStore } from '../../stores/engine'
 import {
   getCaptionWindow,
@@ -114,10 +124,21 @@ import type { CaptionPosition } from '../../types'
 
 const engineStore = useEngineStore()
 const configStore = useConfigStore()
+const debugStore = useDebugStore()
 const { t } = useI18n()
 
 const overlayAlwaysOnTop = ref(true)
 const overlayVisible = ref(false)
+const micPermission = ref<'granted' | 'denied' | 'not_determined'>('granted')
+
+const vuLevel = computed(() => {
+  const level = debugStore.audioLevel
+  if (level < 0.1) return 0
+  if (level < 0.25) return 1
+  if (level < 0.5) return 2
+  if (level < 0.75) return 3
+  return 4
+})
 
 async function refreshOverlayState() {
   const overlay = await getCaptionWindow()
@@ -171,8 +192,14 @@ async function toggleOverlayAlwaysOnTop() {
   overlayAlwaysOnTop.value = nextValue
 }
 
-onMounted(() => {
+onMounted(async () => {
   void refreshOverlayState()
+  debugStore.init()
+  try {
+    micPermission.value = await invoke<string>('check_mic_permission') as 'granted' | 'denied' | 'not_determined'
+  } catch {
+    micPermission.value = 'granted'
+  }
 })
 
 watch(() => engineStore.status, () => {
@@ -435,5 +462,32 @@ watch(() => engineStore.status, () => {
 .check-icon {
   font-size: var(--text-md);
   flex-shrink: 0;
+}
+
+/* VU Meter */
+.vu-meter {
+  display: flex;
+  gap: 2px;
+  margin-left: 12px;
+}
+
+.vu-bar {
+  width: 6px;
+  height: 16px;
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 2px;
+}
+
+.vu-bar.active {
+  background: #4ade80;
+}
+
+/* Mic Permission Banner */
+.mic-banner {
+  background: #fef3c7;
+  color: #92400e;
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: var(--text-sm);
 }
 </style>
