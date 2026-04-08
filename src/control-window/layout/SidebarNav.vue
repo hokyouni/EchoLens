@@ -6,27 +6,27 @@
 
     <div class="nav-items">
       <RouterLink class="nav-item" to="/" active-class="is-active" :title="t('nav.control')">
-        <span class="nav-num">01</span>
+        <span class="nav-icon">▶</span>
         <span class="nav-label">{{ t('nav.control') }}</span>
       </RouterLink>
       <RouterLink class="nav-item" to="/style" active-class="is-active" :title="t('nav.style')">
-        <span class="nav-num">02</span>
+        <span class="nav-icon">✎</span>
         <span class="nav-label">{{ t('nav.style') }}</span>
       </RouterLink>
       <RouterLink class="nav-item" to="/log" active-class="is-active" :title="t('nav.log')">
-        <span class="nav-num">03</span>
+        <span class="nav-icon">☰</span>
         <span class="nav-label">{{ t('nav.log') }}</span>
       </RouterLink>
       <RouterLink class="nav-item" to="/general" active-class="is-active" :title="t('nav.general')">
-        <span class="nav-num">04</span>
+        <span class="nav-icon">⚙</span>
         <span class="nav-label">{{ t('nav.general') }}</span>
       </RouterLink>
       <RouterLink class="nav-item" to="/advanced" active-class="is-active" :title="t('nav.advanced')">
-        <span class="nav-num">05</span>
+        <span class="nav-icon">⚒</span>
         <span class="nav-label">{{ t('nav.advanced') }}</span>
       </RouterLink>
       <RouterLink class="nav-item" to="/debug" active-class="is-active" :title="t('nav.debug')">
-        <span class="nav-num">06</span>
+        <span class="nav-icon">◉</span>
         <span class="nav-label">{{ t('nav.debug') }}</span>
       </RouterLink>
     </div>
@@ -119,11 +119,9 @@ const engineStore = useEngineStore()
   color: var(--accent-strong);
 }
 
-.nav-num {
-  font-family: var(--font-mono);
-  font-size: var(--text-2xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
+.nav-icon {
+  font-size: var(--text-lg);
+  line-height: 1;
 }
 
 .nav-label {
