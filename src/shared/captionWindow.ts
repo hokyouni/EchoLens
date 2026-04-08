@@ -36,8 +36,8 @@ export async function showCaptionWindow() {
       await win.show()
       await win.setFocus()
     }
-  } catch (error) {
-    console.error('Failed to show caption window:', error)
+  } catch {
+    // Silently fail
   }
 }
 
@@ -50,8 +50,8 @@ export async function hideCaptionWindow() {
     if (win) {
       await win.hide()
     }
-  } catch (error) {
-    console.error('Failed to hide caption window:', error)
+  } catch {
+    // Silently fail
   }
 }
 
@@ -65,8 +65,8 @@ export async function focusControlWindow() {
       await controlWindow.show()
       await controlWindow.setFocus()
     }
-  } catch (error) {
-    console.error('Failed to focus control window:', error)
+  } catch {
+    // Silently fail
   }
 }
 
@@ -99,7 +99,7 @@ export async function syncCurrentCaptionWindowPosition(position: CaptionPosition
     }
     // Dock modes (top_dock, bottom_dock) rely on native window placement
     // and are handled separately by the backend / window setup
-  } catch (error) {
-    console.error('Failed to sync caption window position:', error)
+  } catch {
+    // Silently fail
   }
 }
