@@ -50,7 +50,7 @@ onMounted(async () => {
 
 <template>
   <div class="caption-page">
-    <div class="caption-body" data-tauri-drag-region>
+    <div class="caption-body" data-tauri-drag-region role="log" aria-live="polite">
       <div v-if="previousCaption" class="caption-previous">
         <span class="caption-text">{{ previousCaption.text }}</span>
         <span v-if="previousCaption.translation" class="caption-translation">
@@ -65,12 +65,12 @@ onMounted(async () => {
       </div>
     </div>
     <aside class="rail" @mouseenter="onRailEnter" @mouseleave="onRailLeave">
-      <button class="rail-btn" @click="hideCaptionWindow" title="隐藏">✕</button>
-      <button class="rail-btn" @click="focusControlWindow" title="设置">⚙</button>
-      <button class="rail-btn" @click="togglePin" :title="isPinned ? '取消穿透' : '穿透'">
+      <button class="rail-btn" @click="hideCaptionWindow" title="隐藏" aria-label="隐藏">✕</button>
+      <button class="rail-btn" @click="focusControlWindow" title="设置" aria-label="设置">⚙</button>
+      <button class="rail-btn" @click="togglePin" :title="isPinned ? '取消穿透' : '穿透'" :aria-label="isPinned ? '取消穿透' : '穿透'">
         {{ isPinned ? '◉' : '○' }}
       </button>
-      <button class="rail-btn" @click="toggleAlwaysOnTop" :title="isAlwaysOnTop ? '取消置顶' : '置顶'">
+      <button class="rail-btn" @click="toggleAlwaysOnTop" :title="isAlwaysOnTop ? '取消置顶' : '置顶'" :aria-label="isAlwaysOnTop ? '取消置顶' : '置顶'">
         {{ isAlwaysOnTop ? '▲' : '—' }}
       </button>
     </aside>
