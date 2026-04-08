@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { listen } from '@tauri-apps/api/event'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 
@@ -13,6 +13,7 @@ export const useEngineStore = defineStore('engine', () => {
   const status = ref<EngineStatus>('stopped')
   const errorMessage = ref('')
   const initialized = ref(false)
+  const unlisteners: UnlistenFn[] = []
 
   const isRunning = computed(() => status.value === 'running')
   const isBusy = computed(
@@ -54,19 +55,27 @@ export const useEngineStore = defineStore('engine', () => {
 
     initialized.value = true
 
-    await listen<string>('engine:status', (event) => {
+    const unlisten1 = await listen<string>('engine:status', (event) => {
       setStatus(event.payload as EngineStatus)
     })
+    unlisteners.push(unlisten1)
 
-    await listen<string>('engine:error', (event) => {
+    const unlisten2 = await listen<string>('engine:error', (event) => {
       errorMessage.value = event.payload
     })
+    unlisteners.push(unlisten2)
 
     try {
       setStatus(await invoke<EngineStatus>('engine_status'))
     } catch (error) {
       errorMessage.value = normalizeError(error)
     }
+  }
+
+  function cleanup() {
+    unlisteners.forEach((fn) => fn())
+    unlisteners.length = 0
+    initialized.value = false
   }
 
   return {
@@ -79,5 +88,6 @@ export const useEngineStore = defineStore('engine', () => {
     start,
     stop,
     init,
+    cleanup,
   }
 })

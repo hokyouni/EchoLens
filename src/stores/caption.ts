@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { listen } from '@tauri-apps/api/event'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
@@ -32,6 +32,7 @@ export const useCaptionStore = defineStore('caption', () => {
   const current = ref<CaptionItem | null>(null)
   const previous = ref<CaptionItem | null>(null)
   const initialized = ref(false)
+  const unlisteners: UnlistenFn[] = []
 
   function clearState() {
     log.value = []
@@ -84,19 +85,27 @@ export const useCaptionStore = defineStore('caption', () => {
 
     initialized.value = true
 
-    await listen<CaptionItem>('caption:update', (event) => {
+    const unlisten1 = await listen<CaptionItem>('caption:update', (event) => {
       updateFromEvent(event.payload)
     })
+    unlisteners.push(unlisten1)
 
-    await listen('caption:clear', () => {
+    const unlisten2 = await listen('caption:clear', () => {
       clearState()
     })
+    unlisteners.push(unlisten2)
 
     const snapshot = await invoke<CaptionItem[]>('caption_log_get')
 
     if (log.value.length === 0 && snapshot.length > 0) {
       hydrateLog(snapshot)
     }
+  }
+
+  function cleanup() {
+    unlisteners.forEach((fn) => fn())
+    unlisteners.length = 0
+    initialized.value = false
   }
 
   return {
@@ -109,5 +118,6 @@ export const useCaptionStore = defineStore('caption', () => {
     exportSrt,
     exportJson,
     init,
+    cleanup,
   }
 })

@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import { emit, listen } from '@tauri-apps/api/event'
+import { emit, listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 
@@ -28,6 +28,7 @@ export const useConfigStore = defineStore('config', () => {
   const hasApiKey = ref(false)
   const keyError = ref<string | null>(null)
   const initialized = ref(false)
+  const unlisteners: UnlistenFn[] = []
 
   function normalizeError(error: unknown) {
     return error instanceof Error ? error.message : String(error)
@@ -106,12 +107,19 @@ export const useConfigStore = defineStore('config', () => {
 
     initialized.value = true
 
-    await listen<CaptionStyle>('style:update', (event) => {
+    const unlisten = await listen<CaptionStyle>('style:update', (event) => {
       config.value.caption_style = {
         ...config.value.caption_style,
         ...event.payload,
       }
     })
+    unlisteners.push(unlisten)
+  }
+
+  function cleanup() {
+    unlisteners.forEach((fn) => fn())
+    unlisteners.length = 0
+    initialized.value = false
   }
 
   return {
@@ -125,5 +133,6 @@ export const useConfigStore = defineStore('config', () => {
     deleteApiKey,
     refreshApiKeyStatus,
     init,
+    cleanup,
   }
 })
