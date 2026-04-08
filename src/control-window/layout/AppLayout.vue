@@ -2,7 +2,9 @@
   <div class="app-layout">
     <SidebarNav />
     <main class="main-content">
-      <slot />
+      <div class="view-container">
+        <slot />
+      </div>
     </main>
   </div>
 </template>
@@ -23,10 +25,22 @@ import SidebarNav from './SidebarNav.vue'
 }
 
 .main-content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.view-container {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
   padding: var(--space-5) var(--space-6);
-  overflow: auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+}
+
+.view-container > * {
+  width: 100%;
 }
 </style>

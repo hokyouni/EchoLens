@@ -81,6 +81,7 @@ async function doExportJson() {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
+  height: 100%;
 }
 
 .hero-card,
@@ -147,6 +148,9 @@ async function doExportJson() {
 
 .log-card {
   overflow: hidden;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 
 .log-header {
@@ -161,7 +165,7 @@ async function doExportJson() {
 }
 
 .log-body {
-  max-height: calc(100vh - 260px);
+  flex: 1;
   overflow-y: auto;
 }
 
