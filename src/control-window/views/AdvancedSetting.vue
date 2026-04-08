@@ -1,34 +1,53 @@
 <template>
-  <div class="settings-list">
-    <div class="setting-row">
+  <div class="advanced-page">
+    <section class="hero-card">
       <div>
-        <div class="setting-label">{{ t('settings.chunkMs') }}</div>
-        <div class="setting-desc">50-500ms. 默认 100ms，影响延迟不影响识别质量。</div>
+        <div class="eyebrow">ADVANCED</div>
+        <h1>采样、VAD 与平台后端</h1>
+        <p>把调性能、控延迟和 macOS 音频后端这些不常改但关键的参数集中起来。</p>
       </div>
-      <div class="ctrl-inline">
-        <input v-model.number="configStore.config.chunk_ms" type="range" min="50" max="500" step="50" @change="configStore.save()" />
-        <span class="ctrl-val">{{ configStore.config.chunk_ms }}ms</span>
-      </div>
-    </div>
+    </section>
 
-    <div class="setting-row">
-      <div>
-        <div class="setting-label">{{ t('settings.vad') }}</div>
-        <div class="setting-desc">静音不发送音频帧，减少 API 用量。默认关闭。</div>
-      </div>
-      <input v-model="configStore.config.vad_enabled" type="checkbox" @change="configStore.save()" />
-    </div>
+    <section class="advanced-grid">
+      <article class="panel-card">
+        <div class="panel-kicker">STREAM</div>
+        <h2>{{ t('settings.chunkMs') }}</h2>
+        <div class="range-row">
+          <input
+            v-model.number="configStore.config.chunk_ms"
+            type="range"
+            min="50"
+            max="500"
+            step="50"
+            @change="configStore.save()"
+          />
+          <strong>{{ configStore.config.chunk_ms }}ms</strong>
+        </div>
+        <p>值越小，实时性越好；值越大，上传频率越低。默认 100ms。</p>
+      </article>
 
-    <div v-if="isMacos" class="setting-row">
-      <div>
-        <div class="setting-label">{{ t('settings.macBackend') }}</div>
-        <div class="setting-desc">ScreenCaptureKit 需要 macOS 13.0+。BlackHole 为实验性备选。</div>
-      </div>
-      <select v-model="configStore.config.macos_audio_backend" class="setting-select" @change="configStore.save()">
-        <option value="screen_capture_kit">{{ t('settings.sckit') }}</option>
-        <option value="black_hole">{{ t('settings.blackhole') }}</option>
-      </select>
-    </div>
+      <article class="panel-card">
+        <div class="panel-kicker">FILTER</div>
+        <h2>{{ t('settings.vad') }}</h2>
+        <label class="toggle-row">
+          <span>静音时不上传音频帧，减少 API 调用量。</span>
+          <input v-model="configStore.config.vad_enabled" type="checkbox" @change="configStore.save()" />
+        </label>
+      </article>
+
+      <article v-if="isMacos" class="panel-card">
+        <div class="panel-kicker">MACOS</div>
+        <h2>{{ t('settings.macBackend') }}</h2>
+        <label class="field">
+          <span>音频后端</span>
+          <select v-model="configStore.config.macos_audio_backend" @change="configStore.save()">
+            <option value="screen_capture_kit">{{ t('settings.sckit') }}</option>
+            <option value="black_hole">{{ t('settings.blackhole') }}</option>
+          </select>
+        </label>
+        <p>ScreenCaptureKit 更原生；BlackHole 更适合你已经配好虚拟声卡的场景。</p>
+      </article>
+    </section>
   </div>
 </template>
 
@@ -42,73 +61,98 @@ const isMacos = navigator.platform.toLowerCase().includes('mac')
 </script>
 
 <style scoped>
-.settings-list {
+.advanced-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.hero-card,
+.panel-card {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(16px);
+}
+
+.hero-card {
+  padding: var(--space-6);
+}
+
+.eyebrow,
+.panel-kicker {
+  font-size: var(--text-2xs);
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted-soft);
+}
+
+.hero-card h1,
+.panel-card h2 {
+  margin: var(--space-1) 0 var(--space-2);
+  color: var(--ink);
+}
+
+.hero-card p,
+.panel-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.advanced-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--space-4);
+}
+
+.panel-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+.range-row,
+.toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.range-row input[type='range'] {
+  flex: 1;
+}
+
+.range-row strong {
+  min-width: 72px;
+  text-align: right;
+  color: var(--accent-strong);
+}
+
+.field {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
-.setting-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-5);
-  background: var(--ivory2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
-}
-
-.setting-label {
-  font-size: var(--text-md);
-  color: var(--slate2);
-  font-weight: 500;
-}
-
-.setting-desc {
-  font-size: var(--text-xs);
-  color: var(--slate3);
-  margin-top: 2px;
-}
-
-.ctrl-inline {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-input[type='range'] {
-  width: 120px;
-  height: 4px;
-  appearance: none;
-  background: var(--ivory3);
-  border-radius: 2px;
-  outline: none;
-  cursor: pointer;
-}
-
-input[type='range']::-webkit-slider-thumb {
-  appearance: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--clay);
-  cursor: pointer;
-}
-
-.ctrl-val {
+.field span {
   font-size: var(--text-sm);
-  color: var(--clay);
-  width: 44px;
+  font-weight: 600;
+  color: var(--ink-soft);
 }
 
-.setting-select {
-  background: transparent;
-  border: none;
-  color: var(--slate2);
+.field select {
+  min-height: var(--input-h-md);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--ink);
+  padding: 0 var(--input-px);
   font-size: var(--text-md);
-  outline: none;
-  cursor: pointer;
   font-family: inherit;
 }
 </style>

@@ -1,23 +1,34 @@
 <template>
-  <div class="log-card">
-    <div class="log-header">
-      <span class="log-title">{{ t('caption.log') }}</span>
-      <div class="log-actions">
-        <button class="log-btn" @click="captionStore.clear()">{{ t('caption.clear') }}</button>
-        <button class="log-btn" @click="doExportSrt()">{{ t('caption.exportSrt') }}</button>
-        <button class="log-btn" @click="doExportJson()">{{ t('caption.exportJson') }}</button>
+  <div class="log-page">
+    <section class="hero-card">
+      <div>
+        <div class="eyebrow">LOG</div>
+        <h1>{{ t('caption.log') }}</h1>
+        <p>这里保留完整的最终句子结果，便于回看、导出和确认识别质量。</p>
       </div>
-    </div>
-    <div ref="logBodyRef" class="log-body">
-      <div v-if="captionStore.log.length === 0" class="log-empty">—</div>
-      <div v-for="item in finalItems" :key="item.sentence_id" class="log-row">
-        <span class="log-time">{{ formatTime(item.begin_time) }}</span>
-        <div>
-          <div class="log-text">{{ item.text }}</div>
-          <div v-if="item.translation" class="log-trans">{{ item.translation }}</div>
-        </div>
+      <div class="hero-actions">
+        <button class="soft-btn" @click="captionStore.clear()">{{ t('caption.clear') }}</button>
+        <button class="soft-btn" @click="doExportSrt()">{{ t('caption.exportSrt') }}</button>
+        <button class="primary-btn" @click="doExportJson()">{{ t('caption.exportJson') }}</button>
       </div>
-    </div>
+    </section>
+
+    <section class="log-card">
+      <header class="log-header">
+        <strong>{{ finalItems.length }} 条最终字幕</strong>
+        <span>只展示 `sentence_end = true` 的结果，避免中间态刷屏。</span>
+      </header>
+      <div ref="logBodyRef" class="log-body">
+        <div v-if="captionStore.log.length === 0" class="log-empty">还没有字幕记录</div>
+        <article v-for="item in finalItems" :key="item.sentence_id" class="log-row">
+          <div class="log-time">{{ formatTime(item.begin_time) }}</div>
+          <div class="log-copy">
+            <div class="log-text">{{ item.text }}</div>
+            <div v-if="item.translation" class="log-trans">{{ item.translation }}</div>
+          </div>
+        </article>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -66,97 +77,136 @@ async function doExportJson() {
 </script>
 
 <style scoped>
-.log-card {
-  background: var(--ivory2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-  flex: 1;
+.log-page {
   display: flex;
   flex-direction: column;
+  gap: var(--space-5);
+}
+
+.hero-card,
+.log-card {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(16px);
+}
+
+.hero-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-6);
+}
+
+.eyebrow {
+  font-size: var(--text-2xs);
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted-soft);
+}
+
+.hero-card h1 {
+  margin: var(--space-1) 0 var(--space-2);
+  color: var(--ink);
+}
+
+.hero-card p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.soft-btn,
+.primary-btn {
+  min-height: var(--btn-h-md);
+  padding: 0 var(--btn-px-md);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ink-soft);
+  cursor: pointer;
+  font-size: var(--text-sm);
+  font-family: inherit;
+}
+
+.primary-btn {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  color: #fff;
+  font-weight: 700;
+}
+
+.log-card {
+  overflow: hidden;
 }
 
 .log-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid var(--border);
-  background: var(--ivory3);
-}
-
-.log-title {
-  font-size: var(--text-2xs);
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--slate3);
-  font-weight: 700;
-}
-
-.log-actions {
-  display: flex;
-  gap: var(--space-1);
-}
-
-.log-btn {
-  display: inline-flex;
-  align-items: center;
-  font-size: var(--text-xs);
-  color: var(--slate3);
-  background: var(--ivory2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  height: var(--btn-h-sm);
-  padding: 0 var(--btn-px-sm);
-  cursor: pointer;
-  font-family: inherit;
-}
-
-.log-btn:hover {
-  color: var(--clay);
-  border-color: var(--clay);
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: var(--text-sm);
 }
 
 .log-body {
-  flex: 1;
+  max-height: calc(100vh - 260px);
   overflow-y: auto;
-  padding: var(--space-2) 0;
 }
 
 .log-empty {
+  padding: var(--space-8);
   text-align: center;
-  color: var(--slate3);
-  font-size: var(--text-md);
-  padding: 2rem;
+  color: var(--muted-soft);
 }
 
 .log-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
   gap: var(--space-4);
-  padding: var(--space-1) var(--space-4);
-  border-bottom: 1px solid rgba(20, 20, 19, 0.05);
-}
-
-.log-row:last-child {
-  border-bottom: none;
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid rgba(40, 27, 15, 0.06);
 }
 
 .log-time {
+  font-family: var(--font-mono);
+  color: var(--muted-soft);
   font-size: var(--text-xs);
-  color: var(--slate3);
-  flex-shrink: 0;
-  font-family: monospace;
-  padding-top: 1px;
+}
+
+.log-copy {
+  min-width: 0;
 }
 
 .log-text {
-  font-size: var(--text-md);
-  color: var(--slate2);
-  line-height: 1.45;
+  color: var(--ink);
+  line-height: 1.7;
 }
 
 .log-trans {
-  font-size: var(--text-xs);
+  margin-top: var(--space-1);
   color: var(--sky);
+  line-height: 1.6;
+}
+
+@media (max-width: 920px) {
+  .hero-card,
+  .log-header,
+  .log-row {
+    grid-template-columns: 1fr;
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 </style>

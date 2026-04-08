@@ -1,39 +1,62 @@
 <template>
-  <div class="settings-list">
-    <div class="setting-row">
-      <div class="setting-label">{{ t('settings.uiLang') }}</div>
-      <select v-model="configStore.config.ui_language" class="setting-select" @change="onLangChange()">
-        <option value="zh">中文</option>
-        <option value="en">English</option>
-        <option value="ja">日本語</option>
-      </select>
-    </div>
-
-    <div class="setting-row">
-      <div class="setting-label">{{ t('settings.apiKey') }}</div>
-      <div class="key-area">
-        <span class="key-status">{{ configStore.hasApiKey ? t('settings.apiKeySet') : t('settings.apiKeyUnset') }}</span>
-        <button class="btn-ghost" @click="editingKey = !editingKey">{{ t('settings.apiKeyEdit') }}</button>
-        <button v-if="configStore.hasApiKey" class="btn-ghost" @click="configStore.deleteApiKey()">
-          {{ t('settings.apiKeyClear') }}
-        </button>
+  <div class="settings-page">
+    <section class="hero-card">
+      <div>
+        <div class="eyebrow">GENERAL</div>
+        <h1>基础设置与 API Key</h1>
+        <p>敏感信息继续交给系统钥匙链管理，界面只负责展示状态和触发保存。</p>
       </div>
-    </div>
+      <div class="hero-status" :class="{ ready: configStore.hasApiKey }">
+        {{ configStore.hasApiKey ? 'Keychain 已配置' : '等待配置 API Key' }}
+      </div>
+    </section>
 
-    <div v-if="editingKey" class="key-input-row">
-      <input
-        ref="keyInputRef"
-        v-model="keyDraft"
-        type="password"
-        class="key-input"
-        placeholder="sk-..."
-        @keydown.enter="saveKey()"
-      />
-      <button class="btn-clay" @click="saveKey()">保存</button>
-      <button class="btn-ghost" @click="cancelEdit()">取消</button>
-    </div>
+    <section class="settings-grid">
+      <article class="panel-card">
+        <div class="panel-kicker">LANGUAGE</div>
+        <h2>界面语言</h2>
+        <label class="field">
+          <span>{{ t('settings.uiLang') }}</span>
+          <select v-model="configStore.config.ui_language" @change="onLangChange()">
+            <option value="zh">中文</option>
+            <option value="en">English</option>
+            <option value="ja">日本語</option>
+          </select>
+        </label>
+      </article>
 
-    <p v-if="configStore.keyError" class="key-error">{{ configStore.keyError }}</p>
+      <article class="panel-card key-card">
+        <div class="panel-kicker">CREDENTIALS</div>
+        <h2>{{ t('settings.apiKey') }}</h2>
+        <p class="panel-copy">
+          当前状态：{{ configStore.hasApiKey ? t('settings.apiKeySet') : t('settings.apiKeyUnset') }}
+        </p>
+
+        <div class="action-row">
+          <button class="soft-btn" @click="editingKey = !editingKey">{{ t('settings.apiKeyEdit') }}</button>
+          <button v-if="configStore.hasApiKey" class="soft-btn" @click="configStore.deleteApiKey()">
+            {{ t('settings.apiKeyClear') }}
+          </button>
+        </div>
+
+        <div v-if="editingKey" class="key-form">
+          <input
+            ref="keyInputRef"
+            v-model="keyDraft"
+            type="password"
+            class="key-input"
+            placeholder="sk-..."
+            @keydown.enter="saveKey()"
+          />
+          <div class="action-row">
+            <button class="primary-btn" @click="saveKey()">保存到钥匙链</button>
+            <button class="soft-btn" @click="cancelEdit()">取消</button>
+          </div>
+        </div>
+
+        <p v-if="configStore.keyError" class="key-error">{{ configStore.keyError }}</p>
+      </article>
+    </section>
   </div>
 </template>
 
@@ -62,7 +85,9 @@ function onLangChange() {
 }
 
 async function saveKey() {
-  if (!keyDraft.value.trim()) return
+  if (!keyDraft.value.trim()) {
+    return
+  }
 
   await configStore.setApiKey(keyDraft.value.trim())
 
@@ -80,103 +105,152 @@ function cancelEdit() {
 </script>
 
 <style scoped>
-.settings-list {
+.settings-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.hero-card,
+.panel-card {
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: blur(16px);
+}
+
+.hero-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-6);
+}
+
+.eyebrow,
+.panel-kicker {
+  font-size: var(--text-2xs);
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted-soft);
+}
+
+.hero-card h1,
+.panel-card h2 {
+  margin: var(--space-1) 0 var(--space-2);
+  color: var(--ink);
+}
+
+.hero-card p,
+.panel-copy {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.hero-status {
+  min-height: var(--btn-h-lg);
+  padding: 0 var(--btn-px-lg);
+  border-radius: 999px;
+  background: rgba(177, 78, 103, 0.08);
+  color: var(--rose);
+  display: inline-flex;
+  align-items: center;
+  font-weight: 700;
+}
+
+.hero-status.ready {
+  background: rgba(91, 118, 82, 0.12);
+  color: var(--olive);
+}
+
+.settings-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: var(--space-4);
+}
+
+.panel-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-5);
+}
+
+.field {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
-.setting-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  background: var(--ivory2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-4);
-}
-
-.setting-label {
-  font-size: var(--text-md);
-  color: var(--slate2);
-  font-weight: 500;
-}
-
-.setting-select {
-  background: transparent;
-  border: none;
-  color: var(--slate2);
-  font-size: var(--text-md);
-  outline: none;
-  cursor: pointer;
-  font-family: inherit;
-}
-
-.key-area {
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-}
-
-.key-status {
+.field span {
   font-size: var(--text-sm);
-  color: var(--slate3);
+  font-weight: 600;
+  color: var(--ink-soft);
 }
 
-.key-input-row {
-  display: flex;
-  gap: var(--space-2);
+.field select,
+.key-input {
+  min-height: var(--input-h-md);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--ink);
+  padding: 0 var(--input-px);
+  font-size: var(--text-md);
+  font-family: inherit;
 }
 
 .key-input {
-  flex: 1;
-  border: 1.5px solid var(--border);
-  border-radius: var(--radius-sm);
-  height: var(--input-h-md);
-  padding: 0 var(--input-px);
-  font-size: var(--text-md);
-  background: var(--ivory);
-  color: var(--slate);
-  outline: none;
-  font-family: monospace;
+  font-family: var(--font-mono);
 }
 
-.key-input:focus {
-  border-color: var(--clay);
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
-.btn-ghost {
-  display: inline-flex;
-  align-items: center;
-  background: var(--ivory3);
-  color: var(--slate2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  height: var(--btn-h-sm);
-  padding: 0 var(--btn-px-sm);
-  font-size: var(--text-sm);
+.soft-btn,
+.primary-btn {
+  min-height: var(--btn-h-md);
+  padding: 0 var(--btn-px-md);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--ink-soft);
   cursor: pointer;
+  font-size: var(--text-sm);
   font-family: inherit;
 }
 
-.btn-clay {
-  display: inline-flex;
-  align-items: center;
-  background: var(--clay);
+.primary-btn {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
   color: #fff;
-  border: none;
-  border-radius: var(--radius-sm);
-  height: var(--btn-h-sm);
-  padding: 0 var(--btn-px-sm);
-  font-size: var(--text-sm);
-  cursor: pointer;
-  font-family: inherit;
+  font-weight: 700;
+}
+
+.key-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
 .key-error {
   margin: 0;
+  color: var(--rose);
   font-size: var(--text-sm);
-  color: var(--fig);
-  padding: var(--space-1) var(--space-2);
+}
+
+@media (max-width: 920px) {
+  .hero-card,
+  .settings-grid {
+    grid-template-columns: 1fr;
+    flex-direction: column;
+    align-items: flex-start;
+  }
 }
 </style>
