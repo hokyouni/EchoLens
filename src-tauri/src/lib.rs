@@ -37,6 +37,7 @@ pub fn run() {
             commands::caption_log_get,
             commands::caption_export_srt,
             commands::caption_export_json,
+            commands::check_mic_permission,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

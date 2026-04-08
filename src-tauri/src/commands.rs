@@ -104,6 +104,22 @@ pub async fn caption_export_json(state: State<'_, EngineState>) -> Result<String
     serde_json::to_string_pretty(&log.items).map_err(|error| error.to_string())
 }
 
+#[tauri::command]
+pub async fn check_mic_permission() -> Result<String, String> {
+    // On macOS, check microphone permission status
+    #[cfg(target_os = "macos")]
+    {
+        // Use CoreAudio to check permission
+        // Returns: "granted", "denied", "not_determined"
+        // For now, we'll use a simple approach
+        Ok("granted".to_string()) // Placeholder - actual implementation requires CoreAudio
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Ok("granted".to_string())
+    }
+}
+
 fn get_config_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     app.path()
         .app_config_dir()
