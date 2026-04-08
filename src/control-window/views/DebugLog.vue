@@ -9,13 +9,13 @@ const { t } = useI18n()
 const formattedLogs = computed(() => {
   return debugStore.logs.map((log) => ({
     ...log,
-    time: new Date(log.ts * 1000).toLocaleTimeString(),
+    time: new Date(log.ts).toLocaleTimeString(),
   }))
 })
 
 function copyAll() {
   const text = debugStore.logs
-    .map((l) => `[${l.level}] ${new Date(l.ts * 1000).toISOString()}: ${l.msg}`)
+    .map((l) => `[${l.level}] ${new Date(l.ts).toISOString()}: ${l.msg}`)
     .join('\n')
   navigator.clipboard.writeText(text)
 }
