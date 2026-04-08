@@ -105,20 +105,6 @@
           <span>显示译文</span>
           <input v-model="style.show_translation" type="checkbox" @change="save()" />
         </div>
-        <div class="toggle-stack">
-          <span class="ctrl-label">窗口位置</span>
-          <div class="position-row">
-            <button class="position-chip" :class="{ active: style.position.type === 'floating' }" @click="setWindowMode('floating')">
-              浮动
-            </button>
-            <button class="position-chip" :class="{ active: style.position.type === 'bottom_dock' }" @click="setWindowMode('bottom_dock')">
-              底部停靠
-            </button>
-            <button class="position-chip" :class="{ active: style.position.type === 'top_dock' }" @click="setWindowMode('top_dock')">
-              顶部停靠
-            </button>
-          </div>
-        </div>
       </article>
     </section>
   </div>
@@ -129,7 +115,7 @@ import { computed, ref } from 'vue'
 
 import { useI18n } from '../../i18n'
 import { useConfigStore } from '../../stores/config'
-import type { CaptionPosition, CaptionStyle } from '../../types'
+import type { CaptionStyle } from '../../types'
 
 const configStore = useConfigStore()
 const { t } = useI18n()
@@ -197,13 +183,6 @@ function applyPreset(preset: (typeof presets)[0]) {
 
 function save() {
   return configStore.save()
-}
-
-function setWindowMode(type: CaptionPosition['type']) {
-  configStore.config.caption_style.position = type === 'floating'
-    ? { type: 'floating', x: 0, y: 0 }
-    : { type }
-  void save()
 }
 
 const previewBoxStyle = computed(() => {
@@ -290,15 +269,13 @@ function hexToRgb(hex: string) {
   color: var(--ink);
 }
 
-.preset-row,
-.position-row {
+.preset-row {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
 }
 
-.preset-chip,
-.position-chip {
+.preset-chip {
   min-height: var(--btn-h-md);
   padding: 0 var(--btn-px-md);
   border-radius: var(--radius-md);
@@ -310,8 +287,7 @@ function hexToRgb(hex: string) {
   font-family: inherit;
 }
 
-.preset-chip.active,
-.position-chip.active {
+.preset-chip.active {
   background: linear-gradient(135deg, var(--accent), var(--accent-strong));
   border-color: transparent;
   color: #fff;
@@ -431,12 +407,6 @@ function hexToRgb(hex: string) {
 
 .toggle-row {
   justify-content: space-between;
-}
-
-.toggle-stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
 }
 
 .perf-note {

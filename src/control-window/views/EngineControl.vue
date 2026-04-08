@@ -78,19 +78,6 @@
       </div>
     </section>
 
-    <section class="window-row">
-      <span class="row-label">浮窗模式</span>
-      <div class="chip-group">
-        <button class="chip" :class="{ active: isPosition('floating') }" @click="setOverlayPosition('floating')">浮动</button>
-        <button class="chip" :class="{ active: isPosition('bottom_dock') }" @click="setOverlayPosition('bottom_dock')">底部</button>
-        <button class="chip" :class="{ active: isPosition('top_dock') }" @click="setOverlayPosition('top_dock')">顶部</button>
-      </div>
-      <label class="toggle-label">
-        <input type="checkbox" :checked="overlayAlwaysOnTop" @change="toggleOverlayAlwaysOnTop()" />
-        始终置顶
-      </label>
-    </section>
-
     <section class="readiness-row">
       <div class="check-item" :class="{ ok: configStore.hasApiKey }">
         <span class="check-icon">{{ configStore.hasApiKey ? '✓' : '△' }}</span>
@@ -102,10 +89,6 @@
       >
         <span class="check-icon">✓</span>
         <span>{{ configStore.config.audio_source === 'microphone' ? '麦克风输入' : `系统输出 · ${configStore.config.macos_audio_backend}` }}</span>
-      </div>
-      <div class="check-item" :class="{ ok: overlayAlwaysOnTop }">
-        <span class="check-icon">{{ overlayAlwaysOnTop ? '✓' : '△' }}</span>
-        <span>{{ overlayAlwaysOnTop ? '始终置顶' : '普通层级' }}</span>
       </div>
     </section>
   </div>
@@ -125,14 +108,12 @@ import {
   hideCaptionWindow,
   showCaptionWindow,
 } from '../../shared/captionWindow'
-import type { CaptionPosition } from '../../types'
 
 const engineStore = useEngineStore()
 const configStore = useConfigStore()
 const debugStore = useDebugStore()
 const { t } = useI18n()
 
-const overlayAlwaysOnTop = ref(true)
 const overlayVisible = ref(false)
 const micPermission = ref<'granted' | 'denied' | 'not_determined'>('granted')
 
@@ -159,31 +140,12 @@ async function refreshOverlayState() {
     return
   }
 
-  overlayAlwaysOnTop.value = await overlay.isAlwaysOnTop()
   overlayVisible.value = await overlay.isVisible()
 }
 
 function onTranslationChange() {
   configStore.config.translation_enabled = configStore.config.target_language !== ''
   void configStore.save()
-}
-
-function isPosition(type: CaptionPosition['type']) {
-  return configStore.config.caption_style.position.type === type
-}
-
-async function setOverlayPosition(type: CaptionPosition['type']) {
-  configStore.config.caption_style.position = type === 'floating'
-    ? { type: 'floating', x: 0, y: 0 }
-    : { type }
-
-  await configStore.save()
-
-  if (engineStore.status !== 'stopped') {
-    await showCaptionWindow()
-  }
-
-  await refreshOverlayState()
 }
 
 async function toggleCaptionWindow() {
@@ -195,21 +157,9 @@ async function toggleCaptionWindow() {
   await refreshOverlayState()
 }
 
-async function toggleOverlayAlwaysOnTop() {
-  const overlay = await getCaptionWindow()
-
-  if (!overlay) {
-    return
-  }
-
-  const nextValue = !(await overlay.isAlwaysOnTop())
-  await overlay.setAlwaysOnTop(nextValue)
-  overlayAlwaysOnTop.value = nextValue
-}
-
 onMounted(async () => {
   void refreshOverlayState()
-  debugStore.init()
+  await debugStore.init()
   try {
     micPermission.value = await invoke<string>('check_mic_permission') as 'granted' | 'denied' | 'not_determined'
   } catch {
@@ -382,64 +332,6 @@ watch(() => engineStore.status, () => {
   color: var(--ink);
   font-size: var(--text-md);
   font-family: inherit;
-}
-
-/* Window Row */
-.window-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-  padding: var(--space-4) var(--space-5);
-  border-radius: var(--radius-lg);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  box-shadow: var(--elevation-1);
-}
-
-.row-label {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--ink-soft);
-  flex-shrink: 0;
-}
-
-.chip-group {
-  display: flex;
-  gap: var(--space-1);
-}
-
-.chip {
-  min-height: var(--btn-h-sm);
-  padding: 0 var(--btn-px-md);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.7);
-  color: var(--ink-soft);
-  font-family: inherit;
-  font-size: var(--text-sm);
-  cursor: pointer;
-  transition: background 0.15s ease;
-}
-
-.chip:hover {
-  background: var(--state-hover);
-}
-
-.chip.active {
-  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
-  border-color: transparent;
-  color: #fff;
-}
-
-.toggle-label {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-sm);
-  color: var(--ink-soft);
-  cursor: pointer;
-  margin-left: auto;
 }
 
 /* Readiness Row */
