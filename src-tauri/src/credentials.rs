@@ -7,7 +7,7 @@ const KEY_NAME: &str = "dashscope-api-key";
 
 #[derive(Error, Debug)]
 pub enum CredentialError {
-    #[error("Keyring error: {0}")]
+    #[error("Keyring operation failed")]
     Keyring(#[from] keyring::Error),
 }
 

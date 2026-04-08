@@ -1,6 +1,7 @@
 use crate::types::CaptionItem;
 
 const MAX_ITEMS: usize = 1000;
+const MAX_TEXT_LENGTH: usize = 10000; // 10KB per field to prevent memory exhaustion
 
 pub struct CaptionLog {
     pub items: Vec<CaptionItem>,
@@ -11,7 +12,15 @@ impl CaptionLog {
         Self { items: Vec::new() }
     }
 
-    pub fn update(&mut self, item: CaptionItem) {
+    pub fn update(&mut self, mut item: CaptionItem) {
+        // Truncate text fields if too long to prevent memory exhaustion
+        if item.text.len() > MAX_TEXT_LENGTH {
+            item.text.truncate(MAX_TEXT_LENGTH);
+        }
+        if item.translation.len() > MAX_TEXT_LENGTH {
+            item.translation.truncate(MAX_TEXT_LENGTH);
+        }
+
         if let Some(pos) = self
             .items
             .iter()
@@ -101,5 +110,30 @@ mod tests {
         log.update(item(0, "updated", true));
         assert_eq!(log.items.len(), MAX_ITEMS);
         assert_eq!(log.items[0].text, "updated");
+    }
+
+    #[test]
+    fn truncates_text_exceeding_max_length() {
+        let mut log = CaptionLog::new();
+        let long_text = "x".repeat(MAX_TEXT_LENGTH + 5000);
+        let long_translation = "y".repeat(MAX_TEXT_LENGTH + 3000);
+
+        let item = CaptionItem {
+            sentence_id: 1,
+            text: long_text.clone(),
+            translation: long_translation.clone(),
+            begin_time: 0,
+            end_time: 0,
+            sentence_end: true,
+        };
+
+        log.update(item);
+
+        assert_eq!(log.items.len(), 1);
+        assert_eq!(log.items[0].text.len(), MAX_TEXT_LENGTH);
+        assert_eq!(log.items[0].translation.len(), MAX_TEXT_LENGTH);
+        // Verify truncation preserved the beginning of the text
+        assert!(log.items[0].text.starts_with('x'));
+        assert!(log.items[0].translation.starts_with('y'));
     }
 }
