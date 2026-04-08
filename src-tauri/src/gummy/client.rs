@@ -1,9 +1,11 @@
 use crate::debug::emit_debug;
 use crate::gummy::protocol::{FinishTaskMessage, RunTaskMessage, ServerEvent, new_task_id};
 use crate::types::AppConfig;
+use base64::{Engine as _, engine::general_purpose::STANDARD};
 use futures_util::{SinkExt, StreamExt};
 use tauri::AppHandle;
 use tokio::sync::{broadcast, mpsc};
+use tokio::time::{timeout, Duration};
 use tokio_tungstenite::{
     connect_async,
     tungstenite::{Message, http::Request},
@@ -40,11 +42,15 @@ pub async fn run_session(
         .header("Sec-WebSocket-Version", "13")
         .header("Sec-WebSocket-Key", generate_ws_key())
         .body(())
-        .map_err(|error| error.to_string())?;
+        .map_err(|_| "Failed to build WebSocket request".to_string())?;
 
-    let (ws_stream, _) = connect_async(request)
-        .await
-        .map_err(|error| format!("WebSocket connect failed: {error}"))?;
+    let connect_result = timeout(Duration::from_secs(30), connect_async(request)).await;
+
+    let (ws_stream, _) = match connect_result {
+        Ok(Ok(result)) => result,
+        Ok(Err(_)) => return Err("WebSocket connect failed".to_string()),
+        Err(_) => return Err("WebSocket connect timeout after 30 seconds".to_string()),
+    };
 
     emit_debug(&app, "info", "WebSocket connected");
 
@@ -113,6 +119,8 @@ pub async fn run_session(
     let finish_task_json = serde_json::to_string(&FinishTaskMessage::new(&task_id))
         .map_err(|error| error.to_string())?;
 
+    let mut lag_count = 0u64;
+
     loop {
         tokio::select! {
             _ = token.cancelled() => {
@@ -127,7 +135,13 @@ pub async fn run_session(
                             .await
                             .map_err(|error| format!("Audio send failed: {error}"))?;
                     }
-                    Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                    Err(broadcast::error::RecvError::Lagged(n)) => {
+                        lag_count += n;
+                        if lag_count % 10 == 1 {
+                            emit_debug(&app, "warn", &format!("Audio buffer lagged {} times, some audio may be dropped", lag_count));
+                        }
+                        continue;
+                    }
                     Err(broadcast::error::RecvError::Closed) => {
                         let _ = write.send(Message::Text(finish_task_json.clone().into())).await;
                         break;
@@ -219,35 +233,7 @@ async fn handle_event(event: ServerEvent, tx: &mpsc::Sender<CaptionEvent>) {
 }
 
 fn generate_ws_key() -> String {
-    base64_encode(&Uuid::new_v4().into_bytes())
-}
-
-fn base64_encode(data: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut encoded = String::with_capacity(data.len().div_ceil(3) * 4);
-
-    for chunk in data.chunks(3) {
-        let b0 = chunk[0];
-        let b1 = chunk.get(1).copied().unwrap_or(0);
-        let b2 = chunk.get(2).copied().unwrap_or(0);
-
-        encoded.push(ALPHABET[(b0 >> 2) as usize] as char);
-        encoded.push(ALPHABET[(((b0 & 0b11) << 4) | (b1 >> 4)) as usize] as char);
-
-        if chunk.len() > 1 {
-            encoded.push(ALPHABET[(((b1 & 0b1111) << 2) | (b2 >> 6)) as usize] as char);
-        } else {
-            encoded.push('=');
-        }
-
-        if chunk.len() > 2 {
-            encoded.push(ALPHABET[(b2 & 0b0011_1111) as usize] as char);
-        } else {
-            encoded.push('=');
-        }
-    }
-
-    encoded
+    STANDARD.encode(Uuid::new_v4().as_bytes())
 }
 
 #[cfg(test)]
@@ -332,15 +318,6 @@ mod tests {
         handle_event(missing_transcription, &tx).await;
 
         assert!(rx.try_recv().is_err());
-    }
-
-    #[test]
-    fn base64_encode_matches_standard_vectors() {
-        assert_eq!(base64_encode(b""), "");
-        assert_eq!(base64_encode(b"f"), "Zg==");
-        assert_eq!(base64_encode(b"fo"), "Zm8=");
-        assert_eq!(base64_encode(b"foo"), "Zm9v");
-        assert_eq!(base64_encode(b"foobar"), "Zm9vYmFy");
     }
 
     #[test]
