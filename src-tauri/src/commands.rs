@@ -58,8 +58,9 @@ pub async fn config_set(app: AppHandle, config: AppConfig) -> Result<(), String>
 }
 
 #[tauri::command]
-pub async fn key_set(key: String) -> Result<(), String> {
-    credentials::set_api_key(&key).map_err(|error| error.to_string())
+pub async fn key_set(_key: String) -> Result<(), String> {
+    credentials::set_api_key(&_key)
+        .map_err(|_| "Failed to store API key".to_string())
 }
 
 #[tauri::command]
