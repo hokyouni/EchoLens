@@ -52,10 +52,16 @@ onMounted(async () => {
   <div class="caption-page">
     <div class="caption-body" data-tauri-drag-region>
       <div v-if="previousCaption" class="caption-previous">
-        {{ previousCaption.text }}
+        <span class="caption-text">{{ previousCaption.text }}</span>
+        <span v-if="previousCaption.translation" class="caption-translation">
+          {{ previousCaption.translation }}
+        </span>
       </div>
       <div v-if="currentCaption" class="caption-current">
-        {{ currentCaption.text }}
+        <span class="caption-text">{{ currentCaption.text }}</span>
+        <span v-if="currentCaption.translation" class="caption-translation">
+          {{ currentCaption.translation }}
+        </span>
       </div>
     </div>
     <aside class="rail" @mouseenter="onRailEnter" @mouseleave="onRailLeave">
@@ -104,6 +110,17 @@ onMounted(async () => {
 
 .caption-current {
   font-weight: 500;
+}
+
+.caption-text {
+  display: block;
+}
+
+.caption-translation {
+  display: block;
+  font-size: 0.85em;
+  opacity: 0.75;
+  margin-top: 4px;
 }
 
 .rail {
