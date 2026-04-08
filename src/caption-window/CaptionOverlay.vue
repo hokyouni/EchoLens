@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
+import { invoke } from '@tauri-apps/api/core'
 import { useCaptionStore } from '../stores/caption'
 import { hideCaptionWindow, focusControlWindow } from '../shared/captionWindow'
 import { useI18n } from '../i18n'
@@ -11,13 +12,31 @@ const windowHandle = getCurrentWindow()
 
 const isPinned = ref(false)
 const isAlwaysOnTop = ref(true)
+const mousePollInterval = ref<number | null>(null)
+const isMouseInRail = ref(false)
+
+const RAIL_WIDTH = 32 // Width of the rail in pixels
 
 const currentCaption = computed(() => captionStore.current)
 const previousCaption = computed(() => captionStore.previous)
 
+async function setIgnoreCursor(ignore: boolean) {
+  try {
+    await invoke('set_caption_ignore_cursor', { ignore })
+  } catch (error) {
+    console.error('Failed to set ignore cursor:', error)
+  }
+}
+
 async function togglePin() {
   isPinned.value = !isPinned.value
-  await windowHandle.setIgnoreCursorEvents(isPinned.value)
+  await setIgnoreCursor(isPinned.value)
+
+  if (isPinned.value) {
+    startMousePolling()
+  } else {
+    stopMousePolling()
+  }
 }
 
 async function toggleAlwaysOnTop() {
@@ -25,28 +44,56 @@ async function toggleAlwaysOnTop() {
   await windowHandle.setAlwaysOnTop(isAlwaysOnTop.value)
 }
 
-async function onRailEnter() {
-  if (isPinned.value) {
-    await windowHandle.setIgnoreCursorEvents(false)
+function startMousePolling() {
+  if (mousePollInterval.value !== null) return
+
+  // Poll mouse position every 100ms when in click-through mode
+  mousePollInterval.value = window.setInterval(async () => {
+    try {
+      const [mouseX, mouseY] = await invoke<[number, number]>('get_mouse_position')
+      const [winX, winY, winWidth, winHeight] = await invoke<[number, number, number, number]>('get_caption_frame')
+
+      // Check if mouse is within the window's rail area (right side of the window)
+      // Note: macOS coordinate system has Y=0 at bottom-left, but NSPoint from mouseLocation
+      // returns flipped coordinates (Y=0 at top-left) when using mouseLocation
+      const inWindowX = mouseX >= winX && mouseX <= winX + winWidth
+      const inWindowY = mouseY >= winY && mouseY <= winY + winHeight
+      const inRailX = mouseX >= winX + winWidth - RAIL_WIDTH
+
+      const wasInRail = isMouseInRail.value
+      isMouseInRail.value = inWindowX && inWindowY && inRailX
+
+      // Only update ignore state when rail hover state changes
+      if (isMouseInRail.value !== wasInRail) {
+        await setIgnoreCursor(!isMouseInRail.value)
+      }
+    } catch {
+      // Silently fail if window is not available
+    }
+  }, 100)
+}
+
+function stopMousePolling() {
+  if (mousePollInterval.value !== null) {
+    clearInterval(mousePollInterval.value)
+    mousePollInterval.value = null
   }
+  isMouseInRail.value = false
 }
 
-async function onRailLeave() {
-  if (isPinned.value) {
-    await windowHandle.setIgnoreCursorEvents(true)
+// Watch for pin state changes to manage polling
+watch(isPinned, (pinned) => {
+  if (!pinned) {
+    stopMousePolling()
   }
-}
-
-async function startResizeLeft() {
-  await windowHandle.startResizeDragging('West')
-}
-
-async function startResizeRight() {
-  await windowHandle.startResizeDragging('East')
-}
+})
 
 onMounted(async () => {
   isAlwaysOnTop.value = await windowHandle.isAlwaysOnTop()
+})
+
+onUnmounted(() => {
+  stopMousePolling()
 })
 </script>
 
@@ -66,7 +113,7 @@ onMounted(async () => {
         </span>
       </div>
     </div>
-    <aside class="rail" @mouseenter="onRailEnter" @mouseleave="onRailLeave">
+    <aside class="rail" :class="{ 'rail-active': isMouseInRail }">
       <button class="rail-btn" @click="hideCaptionWindow" :title="t('caption.hideWindow')" :aria-label="t('caption.hideWindow')">✕</button>
       <button class="rail-btn" @click="focusControlWindow" :title="t('caption.openSettings')" :aria-label="t('caption.openSettings')">⚙</button>
       <button class="rail-btn" @click="togglePin" :title="isPinned ? t('caption.cancelClickThrough') : t('caption.clickThrough')" :aria-label="isPinned ? t('caption.cancelClickThrough') : t('caption.clickThrough')">
@@ -76,8 +123,8 @@ onMounted(async () => {
         {{ isAlwaysOnTop ? '▲' : '—' }}
       </button>
     </aside>
-    <div class="resize-handle resize-left" @mousedown="startResizeLeft"></div>
-    <div class="resize-handle resize-right" @mousedown="startResizeRight"></div>
+    <div class="resize-handle resize-left" @mousedown="windowHandle.startResizeDragging('West')"></div>
+    <div class="resize-handle resize-right" @mousedown="windowHandle.startResizeDragging('East')"></div>
   </div>
 </template>
 
@@ -145,7 +192,8 @@ onMounted(async () => {
   -webkit-app-region: no-drag;
 }
 
-.caption-page:hover .rail {
+.caption-page:hover .rail,
+.rail-active {
   opacity: 1;
 }
 

@@ -7,6 +7,7 @@ pub mod debug;
 pub mod engine;
 pub mod gummy;
 pub mod types;
+pub mod window;
 
 use std::sync::Arc;
 use tauri::Manager;
@@ -39,6 +40,9 @@ pub fn run() {
             commands::caption_export_srt,
             commands::caption_export_json,
             commands::check_mic_permission,
+            window::set_caption_ignore_cursor,
+            window::get_mouse_position,
+            window::get_caption_frame,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

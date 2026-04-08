@@ -57,14 +57,16 @@ test('shows nothing when current is null', () => {
   expect(wrapper.find('.caption-previous').exists()).toBe(false)
 })
 
-test('pin button calls setIgnoreCursorEvents', async () => {
-  const { getCurrentWindow } = await import('@tauri-apps/api/window')
-  const windowHandle = getCurrentWindow()
+test('pin button calls set_caption_ignore_cursor command', async () => {
+  const { invoke } = await import('@tauri-apps/api/core')
 
   const wrapper = mount(CaptionOverlay)
-  // Pin button has title "穿透" when not pinned
-  const pinBtn = wrapper.findAll('.rail-btn').find(btn => btn.attributes('title') === '穿透')
+  // Pin button shows "◉" when pinned, "○" when not pinned
+  const pinBtn = wrapper.findAll('.rail-btn').find(btn => btn.text() === '○')
   await pinBtn?.trigger('click')
 
-  expect(windowHandle.setIgnoreCursorEvents).toHaveBeenCalledWith(true)
+  // Wait for any pending promises
+  await new Promise(resolve => setTimeout(resolve, 0))
+
+  expect(invoke).toHaveBeenCalledWith('set_caption_ignore_cursor', { ignore: true })
 })
