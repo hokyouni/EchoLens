@@ -23,8 +23,15 @@ function applyStyle() {
   root.style.setProperty('--cap-text-color', style.text_color || DEFAULT_CAPTION_STYLE.text_color)
   root.style.setProperty('--cap-trans-color', style.trans_color || DEFAULT_CAPTION_STYLE.trans_color)
   root.style.setProperty('--cap-prev-opacity', String(style.prev_opacity ?? DEFAULT_CAPTION_STYLE.prev_opacity))
-  root.style.setProperty('--cap-bg-color', style.bg_color || DEFAULT_CAPTION_STYLE.bg_color)
-  root.style.setProperty('--cap-bg-opacity', String(style.bg_opacity ?? DEFAULT_CAPTION_STYLE.bg_opacity))
+
+  // Convert hex color + opacity to rgba for reliable transparency support
+  const bgColor = style.bg_color || DEFAULT_CAPTION_STYLE.bg_color
+  const bgOpacity = style.bg_opacity ?? DEFAULT_CAPTION_STYLE.bg_opacity
+  const r = parseInt(bgColor.slice(1, 3), 16)
+  const g = parseInt(bgColor.slice(3, 5), 16)
+  const b = parseInt(bgColor.slice(5, 7), 16)
+  root.style.setProperty('--cap-bg-color', `rgba(${r}, ${g}, ${b}, ${bgOpacity})`)
+
   const blurRadius = style.blur_radius ?? DEFAULT_CAPTION_STYLE.blur_radius
   const blurValue = blurRadius > 0 ? `blur(${blurRadius}px)` : 'none'
   root.style.setProperty('--cap-blur', blurValue)
