@@ -16,8 +16,8 @@ import SidebarNav from './SidebarNav.vue'
   display: grid;
   grid-template-columns: 72px minmax(0, 1fr);
   height: 100vh;
-  background: var(--ivory);
-  color: var(--slate);
+  background: var(--shell-bg);
+  color: var(--ink);
   font-family: -apple-system, 'PingFang SC', 'SF Pro Text', sans-serif;
   font-size: var(--text-md);
 }
