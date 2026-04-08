@@ -1,7 +1,8 @@
+use crate::debug::emit_debug;
 use crate::gummy::protocol::{FinishTaskMessage, RunTaskMessage, ServerEvent, new_task_id};
 use crate::types::AppConfig;
 use futures_util::{SinkExt, StreamExt};
-use tauri::{AppHandle, Emitter};
+use tauri::AppHandle;
 use tokio::sync::{broadcast, mpsc};
 use tokio_tungstenite::{
     connect_async,
@@ -11,25 +12,6 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 const WS_URL: &str = "wss://dashscope.aliyuncs.com/api-ws/v1/inference";
-
-#[derive(Clone, serde::Serialize)]
-struct DebugLog {
-    level: String,
-    msg: String,
-    ts: u64,
-}
-
-fn emit_debug(app: &AppHandle, level: &str, msg: &str) {
-    let log = DebugLog {
-        level: level.to_string(),
-        msg: msg.to_string(),
-        ts: std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_secs(),
-    };
-    let _ = app.emit("debug:log", log);
-}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaptionEvent {

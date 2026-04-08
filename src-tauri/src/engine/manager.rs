@@ -1,5 +1,6 @@
 use crate::caption::model::CaptionLog;
 use crate::audio;
+use crate::debug::emit_debug;
 use crate::gummy::client::{self, CaptionEvent};
 use crate::types::{AppConfig, CaptionItem};
 use std::sync::Arc;
@@ -7,25 +8,6 @@ use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::{broadcast, mpsc, oneshot, Mutex};
 use tokio_util::sync::CancellationToken;
-
-#[derive(Clone, serde::Serialize)]
-struct DebugLog {
-    level: String,
-    msg: String,
-    ts: u64,
-}
-
-fn emit_debug(app: &tauri::AppHandle, level: &str, msg: &str) {
-    let log = DebugLog {
-        level: level.to_string(),
-        msg: msg.to_string(),
-        ts: std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_secs(),
-    };
-    let _ = app.emit("debug:log", log);
-}
 
 fn compute_rms(samples: &[u8]) -> f32 {
     if samples.len() < 2 {
