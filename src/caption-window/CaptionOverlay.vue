@@ -96,6 +96,8 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+  align-items: center;
+  text-align: center;
   padding: 16px;
   background: color-mix(in srgb, var(--cap-bg-color, #0a0a0a) calc(var(--cap-bg-opacity, 0.78) * 100%), transparent);
   color: var(--cap-text-color, #ffffff);
@@ -106,10 +108,14 @@ onMounted(async () => {
 .caption-previous {
   opacity: 0.6;
   margin-bottom: 8px;
+  text-align: center;
+  width: 100%;
 }
 
 .caption-current {
   font-weight: 500;
+  text-align: center;
+  width: 100%;
 }
 
 .caption-text {

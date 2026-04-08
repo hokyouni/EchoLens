@@ -72,7 +72,7 @@ impl Default for CaptionStyle {
     fn default() -> Self {
         Self {
             font_family: "system-ui".into(),
-            font_size: 1.0,
+            font_size: 1.5,
             font_weight: 500,
             text_color: "#ffffff".into(),
             trans_color: "#6A9BCC".into(),
