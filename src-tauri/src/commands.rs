@@ -26,7 +26,7 @@ pub async fn engine_start(
 
 #[tauri::command]
 pub async fn engine_stop(state: State<'_, EngineState>) -> Result<(), String> {
-    state.lock().await.stop();
+    state.lock().await.stop().await;
     Ok(())
 }
 

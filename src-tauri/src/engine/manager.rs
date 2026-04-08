@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::{broadcast, mpsc, oneshot, Mutex};
+use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 fn compute_rms(samples: &[u8]) -> f32 {
@@ -38,6 +39,7 @@ pub enum EngineStatus {
 pub struct EngineManager {
     pub status: EngineStatus,
     cancel: Option<CancellationToken>,
+    task_handle: Option<JoinHandle<()>>,
     pub caption_log: Arc<Mutex<CaptionLog>>,
 }
 
@@ -46,8 +48,20 @@ impl EngineManager {
         Self {
             status: EngineStatus::Stopped,
             cancel: None,
+            task_handle: None,
             caption_log: Arc::new(Mutex::new(CaptionLog::new())),
         }
+    }
+
+    /// Atomically check if engine is stopped and transition to Starting.
+    /// Returns Ok(()) if transition succeeded, Err if already running.
+    /// This must be called while holding the Mutex lock to ensure atomicity.
+    fn try_start(&mut self) -> Result<(), String> {
+        if self.status != EngineStatus::Stopped {
+            return Err("Engine is already running".into());
+        }
+        self.status = EngineStatus::Starting;
+        Ok(())
     }
 
     pub async fn start(
@@ -57,24 +71,29 @@ impl EngineManager {
         config: AppConfig,
         api_key: String,
     ) -> Result<(), String> {
-        if self.status != EngineStatus::Stopped {
-            return Err("Engine is already running".into());
-        }
-
-        self.status = EngineStatus::Starting;
+        // Atomically check status and transition to Starting.
+        // The Mutex lock held by the caller ensures no race condition here.
+        self.try_start()?;
         let token = CancellationToken::new();
         self.cancel = Some(token.clone());
 
         let caption_log = Arc::clone(&self.caption_log);
-        tokio::spawn(run_engine(manager, app, config, api_key, token, caption_log));
+        let handle = tokio::spawn(run_engine(manager, app, config, api_key, token, caption_log));
+        self.task_handle = Some(handle);
 
         Ok(())
     }
 
-    pub fn stop(&mut self) {
+    pub async fn stop(&mut self) {
         if let Some(token) = self.cancel.take() {
             self.status = EngineStatus::Stopping;
             token.cancel();
+        }
+
+        // Wait for the engine task to complete
+        if let Some(handle) = self.task_handle.take() {
+            // Ignore the result since we're just waiting for completion
+            let _ = handle.await;
         }
     }
 }
@@ -257,6 +276,7 @@ async fn finish_run(manager: &Arc<Mutex<EngineManager>>) {
     let mut manager = manager.lock().await;
     manager.status = EngineStatus::Stopped;
     manager.cancel = None;
+    manager.task_handle = None;
 }
 
 async fn reset_caption_state(caption_log: &Arc<Mutex<CaptionLog>>, app: &AppHandle) {
@@ -286,12 +306,13 @@ mod tests {
         let mgr = EngineManager::new();
         assert_eq!(mgr.status, EngineStatus::Stopped);
         assert!(mgr.cancel.is_none());
+        assert!(mgr.task_handle.is_none());
     }
 
     #[tokio::test]
     async fn stop_without_start_is_noop() {
         let mut mgr = EngineManager::new();
-        mgr.stop();
+        mgr.stop().await;
         assert_eq!(mgr.status, EngineStatus::Stopped);
     }
 
@@ -311,5 +332,6 @@ mod tests {
         let guard = manager.lock().await;
         assert_eq!(guard.status, EngineStatus::Stopped);
         assert!(guard.cancel.is_none());
+        assert!(guard.task_handle.is_none());
     }
 }
