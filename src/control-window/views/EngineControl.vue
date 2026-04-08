@@ -41,7 +41,7 @@
     </section>
 
     <div v-if="micPermission === 'denied'" class="mic-banner">
-      <span>麦克风权限未授权，请在系统偏好设置中允许 EchoLens 访问麦克风</span>
+      <span>{{ t('mic.permissionDenied') }}</span>
     </div>
 
     <section class="config-row">

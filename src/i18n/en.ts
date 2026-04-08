@@ -7,5 +7,6 @@ export default {
   settings: { general: 'General', advanced: 'Advanced', apiKey: 'API Key', apiKeySet: '● Configured', apiKeyUnset: '○ Not configured', apiKeyEdit: 'Edit', apiKeyClear: 'Clear', uiLang: 'UI Language', chunkMs: 'Chunk Size (ms)', vad: 'Client-side VAD', macBackend: 'macOS Audio Backend', sckit: 'ScreenCaptureKit', blackhole: 'BlackHole (experimental)' },
   nav: { control: 'Control', log: 'Log', style: 'Style', general: 'General', advanced: 'Advanced', debug: 'Debug' },
   error: { noKey: 'Configure your API Key in General Settings first.', sckit: 'Screen Recording permission not granted. Go to System Settings -> Privacy & Security -> Screen Recording, or switch to BlackHole backend.' },
+  mic: { permissionDenied: 'Microphone permission denied. Please allow EchoLens to access microphone in System Settings.' },
   debug: { title: 'Debug Log', clear: 'Clear', copyAll: 'Copy All' },
 }
