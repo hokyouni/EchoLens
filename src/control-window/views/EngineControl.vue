@@ -1,48 +1,52 @@
 <template>
-  <div>
-    <div class="status-card">
-      <div class="status-indicator" :class="{ running: engineStore.isRunning }">
-        {{ engineStore.isRunning ? '▶' : '⏹' }}
+  <div class="dashboard">
+    <section class="status-bar">
+      <div class="status-left">
+        <span class="status-pill" :class="engineStore.status">{{ t(`engine.${engineStore.status}`) }}</span>
+        <span class="status-note">API Key {{ configStore.hasApiKey ? '已就绪' : '未配置' }}</span>
+        <span class="status-note">字幕窗 {{ overlayVisible ? '已显示' : '已隐藏' }}</span>
       </div>
-      <div class="status-info">
-        <div class="status-title">{{ statusLabel }}</div>
-        <div v-if="engineStore.errorMessage" class="status-sub status-error">
-          {{ engineStore.errorMessage }}
-          <button class="link-btn" @click="engineStore.clearError()">✕</button>
-        </div>
-        <div v-else class="status-sub">Gummy 实时识别 · {{ t(`engine.${engineStore.status}`) }}</div>
+      <div class="status-actions">
+        <button
+          v-if="!engineStore.isRunning && !engineStore.isBusy"
+          data-testid="btn-start"
+          class="btn-primary"
+          @click="engineStore.start()"
+        >
+          ▶ {{ t('engine.start') }}
+        </button>
+        <button
+          v-else-if="engineStore.isRunning"
+          data-testid="btn-stop"
+          class="btn-secondary"
+          @click="engineStore.stop()"
+        >
+          ⏹ {{ t('engine.stop') }}
+        </button>
+        <button v-else class="btn-secondary" disabled>
+          {{ t(`engine.${engineStore.status}`) }}
+        </button>
+        <button class="btn-secondary" :disabled="engineStore.status === 'stopped'" @click="showOverlay()">
+          显示字幕窗
+        </button>
       </div>
-      <button
-        v-if="!engineStore.isRunning && !engineStore.isBusy"
-        data-testid="btn-start"
-        class="btn btn-primary"
-        @click="engineStore.start()"
-      >
-        ▶ {{ t('engine.start') }}
-      </button>
-      <button
-        v-else-if="engineStore.isRunning"
-        data-testid="btn-stop"
-        class="btn btn-secondary"
-        @click="engineStore.stop()"
-      >
-        ⏹ {{ t('engine.stop') }}
-      </button>
-      <button v-else class="btn btn-secondary" disabled>
-        {{ t(`engine.${engineStore.status}`) }}
-      </button>
-    </div>
 
-    <div class="config-row">
+      <div v-if="engineStore.errorMessage" class="error-banner">
+        <span>{{ engineStore.errorMessage }}</span>
+        <button class="ghost-btn" @click="engineStore.clearError()">关闭</button>
+      </div>
+    </section>
+
+    <section class="config-row">
       <div class="config-card">
-        <div class="config-label">{{ t('audio.source') }}</div>
+        <span class="config-label">音频来源</span>
         <select v-model="configStore.config.audio_source" @change="configStore.save()">
           <option value="system_output">{{ t('audio.system') }}</option>
           <option value="microphone">{{ t('audio.mic') }}</option>
         </select>
       </div>
       <div class="config-card">
-        <div class="config-label">{{ t('lang.source') }}</div>
+        <span class="config-label">识别语言</span>
         <select v-model="configStore.config.source_language" @change="configStore.save()">
           <option :value="null">{{ t('lang.auto') }}</option>
           <option value="zh">中文</option>
@@ -52,7 +56,7 @@
         </select>
       </div>
       <div class="config-card">
-        <div class="config-label">{{ t('lang.target') }}</div>
+        <span class="config-label">翻译目标</span>
         <select v-model="configStore.config.target_language" @change="onTranslationChange()">
           <option value="">{{ t('lang.none') }}</option>
           <option value="zh">中文</option>
@@ -61,145 +65,375 @@
           <option value="ko">한국어</option>
         </select>
       </div>
-    </div>
+    </section>
+
+    <section class="window-row">
+      <span class="row-label">浮窗模式</span>
+      <div class="chip-group">
+        <button class="chip" :class="{ active: isPosition('floating') }" @click="setOverlayPosition('floating')">浮动</button>
+        <button class="chip" :class="{ active: isPosition('bottom_dock') }" @click="setOverlayPosition('bottom_dock')">底部</button>
+        <button class="chip" :class="{ active: isPosition('top_dock') }" @click="setOverlayPosition('top_dock')">顶部</button>
+      </div>
+      <label class="toggle-label">
+        <input type="checkbox" :checked="overlayAlwaysOnTop" @change="toggleOverlayAlwaysOnTop()" />
+        始终置顶
+      </label>
+    </section>
+
+    <section class="readiness-row">
+      <div class="check-item" :class="{ ok: configStore.hasApiKey }">
+        <span class="check-icon">{{ configStore.hasApiKey ? '✓' : '△' }}</span>
+        <span>API Key {{ configStore.hasApiKey ? '已就绪' : '未配置' }}</span>
+      </div>
+      <div
+        class="check-item"
+        :class="{ ok: configStore.config.audio_source === 'microphone' || configStore.config.macos_audio_backend === 'screen_capture_kit' }"
+      >
+        <span class="check-icon">✓</span>
+        <span>{{ configStore.config.audio_source === 'microphone' ? '麦克风输入' : `系统输出 · ${configStore.config.macos_audio_backend}` }}</span>
+      </div>
+      <div class="check-item" :class="{ ok: overlayAlwaysOnTop }">
+        <span class="check-icon">{{ overlayAlwaysOnTop ? '✓' : '△' }}</span>
+        <span>{{ overlayAlwaysOnTop ? '始终置顶' : '普通层级' }}</span>
+      </div>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 
 import { useI18n } from '../../i18n'
 import { useConfigStore } from '../../stores/config'
 import { useEngineStore } from '../../stores/engine'
+import {
+  getCaptionWindow,
+  showCaptionWindow,
+} from '../../shared/captionWindow'
+import type { CaptionPosition } from '../../types'
 
 const engineStore = useEngineStore()
 const configStore = useConfigStore()
 const { t } = useI18n()
 
-const statusLabel = computed(() => t(`engine.${engineStore.status}`))
+const overlayAlwaysOnTop = ref(true)
+const overlayVisible = ref(false)
+
+async function refreshOverlayState() {
+  const overlay = await getCaptionWindow()
+
+  if (!overlay) {
+    overlayVisible.value = false
+    return
+  }
+
+  overlayAlwaysOnTop.value = await overlay.isAlwaysOnTop()
+  overlayVisible.value = await overlay.isVisible()
+}
 
 function onTranslationChange() {
   configStore.config.translation_enabled = configStore.config.target_language !== ''
   void configStore.save()
 }
+
+function isPosition(type: CaptionPosition['type']) {
+  return configStore.config.caption_style.position.type === type
+}
+
+async function setOverlayPosition(type: CaptionPosition['type']) {
+  configStore.config.caption_style.position = type === 'floating'
+    ? { type: 'floating', x: 0, y: 0 }
+    : { type }
+
+  await configStore.save()
+
+  if (engineStore.status !== 'stopped') {
+    await showCaptionWindow()
+  }
+
+  await refreshOverlayState()
+}
+
+async function showOverlay() {
+  await showCaptionWindow()
+  await refreshOverlayState()
+}
+
+async function toggleOverlayAlwaysOnTop() {
+  const overlay = await getCaptionWindow()
+
+  if (!overlay) {
+    return
+  }
+
+  const nextValue = !(await overlay.isAlwaysOnTop())
+  await overlay.setAlwaysOnTop(nextValue)
+  overlayAlwaysOnTop.value = nextValue
+}
+
+onMounted(() => {
+  void refreshOverlayState()
+})
+
+watch(() => engineStore.status, () => {
+  void refreshOverlayState()
+})
 </script>
 
 <style scoped>
-.status-card {
-  background: var(--ivory2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-3) var(--space-4);
+.dashboard {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: var(--space-4);
+  width: 100%;
 }
 
-.status-indicator {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  background: var(--ivory3);
+/* Status Bar */
+.status-bar {
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-size: var(--text-lg);
-  flex-shrink: 0;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--elevation-1);
 }
 
-.status-indicator.running {
-  background: rgba(120, 140, 93, 0.15);
-}
-
-.status-info {
-  flex: 1;
-}
-
-.status-title {
-  font-size: var(--text-lg);
-  font-weight: 600;
-  color: var(--slate);
-}
-
-.status-sub {
-  font-size: var(--text-sm);
-  color: var(--slate3);
-  margin-top: 2px;
-}
-
-.status-error {
-  color: var(--fig);
-}
-
-.config-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+.status-left {
+  display: flex;
+  align-items: center;
   gap: var(--space-2);
-  margin-top: var(--space-3);
+  flex: 1;
+  flex-wrap: wrap;
 }
 
-.config-card {
-  background: var(--ivory2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
+.status-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
 }
 
-.config-label {
-  font-size: var(--text-2xs);
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  color: var(--slate3);
-  font-weight: 700;
-  margin-bottom: var(--space-1);
-}
-
-.config-card select {
-  background: transparent;
-  border: none;
-  color: var(--slate2);
-  font-size: var(--text-md);
-  width: 100%;
-  outline: none;
-  cursor: pointer;
-  font-family: inherit;
-}
-
-.btn {
+.status-pill {
   display: inline-flex;
   align-items: center;
-  border: none;
-  cursor: pointer;
-  border-radius: var(--radius-sm);
-  font-size: var(--text-md);
-  font-weight: 600;
-  height: var(--btn-h-md);
+  min-height: var(--btn-h-sm);
   padding: 0 var(--btn-px-md);
-  transition: all 0.15s;
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.status-pill.running {
+  background: rgba(91, 118, 82, 0.14);
+  color: var(--olive);
+}
+
+.status-pill.stopped {
+  background: rgba(112, 100, 83, 0.1);
+  color: var(--muted);
+}
+
+.status-note {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--btn-h-sm);
+  padding: 0 var(--btn-px-md);
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+}
+
+.btn-primary,
+.btn-secondary {
+  min-height: var(--btn-h-md);
+  padding: 0 var(--btn-px-md);
+  border-radius: var(--radius-md);
+  border: none;
   font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease;
 }
 
 .btn-primary {
-  background: var(--clay);
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
   color: #fff;
 }
 
-.btn-secondary {
-  background: var(--ivory3);
-  color: var(--slate2);
-  border: 1px solid var(--border);
+.btn-primary:hover {
+  background: var(--accent-strong);
 }
 
-.btn:disabled {
+.btn-secondary {
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+}
+
+.btn-secondary:hover:enabled {
+  background: var(--state-hover);
+}
+
+.btn-secondary:disabled {
   opacity: 0.5;
   cursor: default;
 }
 
-.link-btn {
-  background: none;
+.ghost-btn {
   border: none;
+  background: transparent;
+  color: inherit;
   cursor: pointer;
-  color: var(--slate3);
+  font-size: var(--text-sm);
+}
+
+.error-banner {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: rgba(177, 78, 103, 0.08);
+  border: 1px solid rgba(177, 78, 103, 0.18);
+  color: var(--rose);
+}
+
+/* Config Row */
+.config-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.config-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--elevation-1);
+}
+
+.config-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.config-card select {
+  min-height: var(--input-h-md);
+  padding: 0 var(--input-px);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--ink);
   font-size: var(--text-md);
+  font-family: inherit;
+}
+
+/* Window Row */
+.window-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--elevation-1);
+}
+
+.row-label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--ink-soft);
+  flex-shrink: 0;
+}
+
+.chip-group {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.chip {
+  min-height: var(--btn-h-sm);
+  padding: 0 var(--btn-px-md);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--ink-soft);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.chip:hover {
+  background: var(--state-hover);
+}
+
+.chip.active {
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  border-color: transparent;
+  color: #fff;
+}
+
+.toggle-label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--ink-soft);
+  cursor: pointer;
+  margin-left: auto;
+}
+
+/* Readiness Row */
+.readiness-row {
+  display: flex;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: var(--elevation-1);
+}
+
+.check-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid var(--line);
+  font-size: var(--text-sm);
+  color: var(--muted);
+  flex: 1;
+  min-width: 160px;
+}
+
+.check-item.ok {
+  border-color: rgba(91, 118, 82, 0.2);
+  background: rgba(91, 118, 82, 0.08);
+  color: var(--ink-soft);
+}
+
+.check-icon {
+  font-size: var(--text-md);
+  flex-shrink: 0;
 }
 </style>
