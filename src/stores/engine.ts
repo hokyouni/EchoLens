@@ -34,7 +34,7 @@ export const useEngineStore = defineStore('engine', () => {
     try {
       await invoke('engine_start')
     } catch (error) {
-      errorMessage.value = String(error)
+      errorMessage.value = normalizeError(error)
     }
   }
 
@@ -44,7 +44,7 @@ export const useEngineStore = defineStore('engine', () => {
     try {
       await invoke('engine_stop')
     } catch (error) {
-      errorMessage.value = String(error)
+      errorMessage.value = normalizeError(error)
     }
   }
 
