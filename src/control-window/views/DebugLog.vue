@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { onMounted, computed } from 'vue'
 import { useDebugStore } from '../../stores/debug'
+import { useI18n } from '../../i18n'
 
 const debugStore = useDebugStore()
+const { t } = useI18n()
 
 const formattedLogs = computed(() => {
   return debugStore.logs.map((log) => ({
@@ -26,10 +28,10 @@ onMounted(() => {
 <template>
   <div class="debug-page">
     <header class="debug-header">
-      <h1>调试日志</h1>
+      <h1>{{ t('debug.title') }}</h1>
       <div class="debug-actions">
-        <button @click="debugStore.clearLogs">清空</button>
-        <button @click="copyAll">复制全部</button>
+        <button @click="debugStore.clearLogs">{{ t('debug.clear') }}</button>
+        <button @click="copyAll">{{ t('debug.copyAll') }}</button>
       </div>
     </header>
     <div class="log-list">

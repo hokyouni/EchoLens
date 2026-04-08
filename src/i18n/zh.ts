@@ -7,4 +7,5 @@ export default {
   settings: { general: '通用设置', advanced: '高级设置', apiKey: 'API Key', apiKeySet: '● 已配置', apiKeyUnset: '○ 未配置', apiKeyEdit: '修改', apiKeyClear: '清除', uiLang: '界面语言', chunkMs: '音频块大小', vad: '客户端 VAD', macBackend: 'macOS 音频后端', sckit: 'ScreenCaptureKit', blackhole: 'BlackHole（实验性）' },
   nav: { control: '控制', log: '字幕记录', style: '字幕样式', general: '通用', advanced: '高级' },
   error: { noKey: '请先在通用设置中配置 API Key', sckit: '未获得屏幕录制权限。请前往系统设置 -> 隐私与安全性 -> 屏幕录制，或切换为 BlackHole 后端。' },
+  debug: { title: '调试日志', clear: '清空', copyAll: '复制全部' },
 }
