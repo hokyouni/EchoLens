@@ -3,9 +3,27 @@ use crate::audio;
 use crate::gummy::client::{self, CaptionEvent};
 use crate::types::{AppConfig, CaptionItem};
 use std::sync::Arc;
+use std::time::Instant;
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::{broadcast, mpsc, oneshot, Mutex};
 use tokio_util::sync::CancellationToken;
+
+fn compute_rms(samples: &[u8]) -> f32 {
+    if samples.len() < 2 {
+        return 0.0;
+    }
+
+    let sum: f64 = samples
+        .chunks_exact(2)
+        .map(|chunk| {
+            let sample = i16::from_le_bytes([chunk[0], chunk[1]]) as f64;
+            sample * sample
+        })
+        .sum();
+
+    let count = samples.len() / 2;
+    (sum / count as f64).sqrt() as f32 / 32768.0 // Normalize to 0.0-1.0
+}
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -135,8 +153,20 @@ async fn run_engine(
         }
     }
 
+    let app_for_level = app.clone();
+    let mut last_level_emit = Instant::now();
+    const LEVEL_EMIT_INTERVAL_MS: u64 = 200;
+
     tokio::spawn(async move {
         while let Some(bytes) = pcm_rx.recv().await {
+            // Emit audio level every 200ms
+            if last_level_emit.elapsed().as_millis() as u64 >= LEVEL_EMIT_INTERVAL_MS {
+                let rms = compute_rms(&bytes);
+                let _ = app_for_level.emit("audio:level", rms);
+                last_level_emit = Instant::now();
+            }
+
+            // Forward to WebSocket
             let _ = audio_tx_for_capture.send(bytes);
         }
     });
