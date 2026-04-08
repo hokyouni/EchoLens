@@ -3,7 +3,7 @@ pub mod processor;
 pub mod vad;
 
 use crate::types::AppConfig;
-use tokio::sync::mpsc;
+use tokio::sync::{mpsc, oneshot};
 
 pub type PcmSender = mpsc::Sender<Vec<u8>>;
 
@@ -16,6 +16,7 @@ pub async fn start_capture(
 ) -> Result<Box<dyn CaptureHandle>, String> {
     if config.vad_enabled {
         let (raw_tx, mut raw_rx) = mpsc::channel::<Vec<u8>>(64);
+        let (init_tx, init_rx) = oneshot::channel();
 
         std::thread::spawn(move || {
             let runtime = match tokio::runtime::Builder::new_current_thread()
@@ -25,6 +26,7 @@ pub async fn start_capture(
                 Ok(runtime) => runtime,
                 Err(error) => {
                     tracing::error!("Failed to create VAD runtime: {error}");
+                    let _ = init_tx.send(Err(format!("Failed to create VAD runtime: {error}")));
                     return;
                 }
             };
@@ -35,9 +37,12 @@ pub async fn start_capture(
                     Ok(vad) => vad,
                     Err(error) => {
                         tracing::error!("Failed to initialize VAD filter: {error}");
+                        let _ = init_tx.send(Err(format!("Failed to initialize VAD filter: {error}")));
                         return;
                     }
                 };
+
+                let _ = init_tx.send(Ok(()));
 
                 while let Some(bytes) = raw_rx.recv().await {
                     if let Some(filtered) = vad.filter(&bytes) {
@@ -46,6 +51,12 @@ pub async fn start_capture(
                 }
             });
         });
+
+        match init_rx.await {
+            Ok(Ok(())) => {}
+            Ok(Err(e)) => return Err(e),
+            Err(_) => return Err("VAD thread crashed during init".to_string()),
+        }
 
         platform::start(config, raw_tx).await
     } else {
