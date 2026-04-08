@@ -3,12 +3,15 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, watchEffect } from 'vue'
+import { onMounted, onUnmounted, watchEffect } from 'vue'
+
+import { listen, UnlistenFn } from '@tauri-apps/api/event'
 
 import { useConfigStore } from '../stores/config'
 import { DEFAULT_CAPTION_STYLE } from '../types'
 
 const configStore = useConfigStore()
+let unlistenStyleUpdate: UnlistenFn | undefined
 
 function applyStyle() {
   const style = configStore.config.caption_style
@@ -31,10 +34,22 @@ function applyStyle() {
   root.style.setProperty('--cap-max-width', `${style.max_width ?? DEFAULT_CAPTION_STYLE.max_width}px`)
 }
 
+async function initStyleListener() {
+  unlistenStyleUpdate = await listen('style:update', async () => {
+    await configStore.load()
+  })
+}
+
 // Apply styles synchronously during setup (before first paint)
 applyStyle()
 
 // Re-apply after mount and when config changes
-onMounted(() => applyStyle())
+onMounted(() => {
+  applyStyle()
+  initStyleListener()
+})
+onUnmounted(() => {
+  unlistenStyleUpdate?.()
+})
 watchEffect(() => applyStyle())
 </script>
