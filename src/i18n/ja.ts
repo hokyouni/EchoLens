@@ -5,7 +5,7 @@ export default {
   caption: { log: 'キャプションログ', clear: 'クリア', exportSrt: 'SRT エクスポート', exportJson: 'JSON エクスポート', preparing: 'キャプションウィンドウを起動中…', waiting: '音声入力を待機中…' },
   style: { editor: 'キャプションスタイル', preview: 'リアルタイムプレビュー', presets: 'プリセット', text: 'テキスト', bg: '背景', window: 'ウィンドウ', save: '保存', reset: 'デフォルトにリセット' },
   settings: { general: '一般設定', advanced: '詳細設定', apiKey: 'API キー', apiKeySet: '● 設定済み', apiKeyUnset: '○ 未設定', apiKeyEdit: '変更', apiKeyClear: 'クリア', uiLang: 'UI 言語', chunkMs: 'チャンクサイズ（ms）', vad: 'クライアント VAD', macBackend: 'macOS オーディオバックエンド', sckit: 'ScreenCaptureKit', blackhole: 'BlackHole（実験的）' },
-  nav: { control: 'コントロール', log: 'ログ', style: 'スタイル', general: '一般', advanced: '詳細' },
+  nav: { control: 'コントロール', log: 'ログ', style: 'スタイル', general: '一般', advanced: '詳細', debug: 'デバッグ' },
   error: { noKey: '一般設定で API キーを設定してください。', sckit: '画面収録の権限がありません。システム設定 -> プライバシーとセキュリティ -> 画面収録、または BlackHole に切り替えてください。' },
   debug: { title: 'デバッグログ', clear: 'クリア', copyAll: 'すべてコピー' },
 }
