@@ -75,6 +75,7 @@ onMounted(async () => {
 
 <style scoped>
 .caption-page {
+  position: relative;
   width: 100%;
   height: 100%;
   display: flex;

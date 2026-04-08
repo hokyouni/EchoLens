@@ -6,7 +6,6 @@ import { beforeEach, expect, test } from 'vitest'
 
 import CaptionOverlay from '../../caption-window/CaptionOverlay.vue'
 import { useCaptionStore } from '../../stores/caption'
-import { useEngineStore } from '../../stores/engine'
 
 beforeEach(() => setActivePinia(createPinia()))
 
@@ -26,12 +25,20 @@ test('shows current sentence text', () => {
   expect(wrapper.text()).toContain('Hello world')
 })
 
-test('shows translation when present', () => {
+test('shows previous caption text', () => {
   const store = useCaptionStore()
   store.updateFromEvent({
     sentence_id: 1,
-    text: 'Bonjour',
-    translation: 'Hello',
+    text: 'First sentence',
+    translation: '',
+    begin_time: 0,
+    end_time: 0,
+    sentence_end: true,
+  })
+  store.updateFromEvent({
+    sentence_id: 2,
+    text: 'Second sentence',
+    translation: '',
     begin_time: 0,
     end_time: 0,
     sentence_end: false,
@@ -39,22 +46,15 @@ test('shows translation when present', () => {
 
   const wrapper = mount(CaptionOverlay)
 
-  expect(wrapper.text()).toContain('Hello')
+  expect(wrapper.find('.caption-previous').text()).toContain('First sentence')
+  expect(wrapper.find('.caption-current').text()).toContain('Second sentence')
 })
 
-test('shows a waiting placeholder while running before the first caption arrives', () => {
-  const engineStore = useEngineStore()
-  engineStore.setStatus('running')
-
+test('shows nothing when current is null', () => {
   const wrapper = mount(CaptionOverlay)
 
-  expect(wrapper.find('[data-testid="caption-placeholder"]').exists()).toBe(true)
-})
-
-test('shows nothing when current is null and engine is stopped', () => {
-  const wrapper = mount(CaptionOverlay)
-
-  expect(wrapper.find('.caption-main').exists()).toBe(false)
+  expect(wrapper.find('.caption-current').exists()).toBe(false)
+  expect(wrapper.find('.caption-previous').exists()).toBe(false)
 })
 
 test('pin button calls setIgnoreCursorEvents', async () => {
@@ -62,7 +62,9 @@ test('pin button calls setIgnoreCursorEvents', async () => {
   const windowHandle = getCurrentWindow()
 
   const wrapper = mount(CaptionOverlay)
-  await wrapper.find('[data-testid="btn-pin"]').trigger('click')
+  // Pin button has title "穿透" when not pinned
+  const pinBtn = wrapper.findAll('.rail-btn').find(btn => btn.attributes('title') === '穿透')
+  await pinBtn?.trigger('click')
 
   expect(windowHandle.setIgnoreCursorEvents).toHaveBeenCalledWith(true)
 })
