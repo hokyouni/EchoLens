@@ -1,6 +1,7 @@
 use crate::gummy::protocol::{FinishTaskMessage, RunTaskMessage, ServerEvent, new_task_id};
 use crate::types::AppConfig;
 use futures_util::{SinkExt, StreamExt};
+use tauri::{AppHandle, Emitter};
 use tokio::sync::{broadcast, mpsc};
 use tokio_tungstenite::{
     connect_async,
@@ -10,6 +11,25 @@ use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
 const WS_URL: &str = "wss://dashscope.aliyuncs.com/api-ws/v1/inference";
+
+#[derive(Clone, serde::Serialize)]
+struct DebugLog {
+    level: String,
+    msg: String,
+    ts: u64,
+}
+
+fn emit_debug(app: &AppHandle, level: &str, msg: &str) {
+    let log = DebugLog {
+        level: level.to_string(),
+        msg: msg.to_string(),
+        ts: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs(),
+    };
+    let _ = app.emit("debug:log", log);
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaptionEvent {
@@ -27,6 +47,7 @@ pub async fn run_session(
     mut audio_rx: broadcast::Receiver<Vec<u8>>,
     caption_tx: mpsc::Sender<CaptionEvent>,
     token: CancellationToken,
+    app: AppHandle,
 ) -> Result<(), String> {
     let request = Request::builder()
         .uri(WS_URL)
@@ -42,6 +63,8 @@ pub async fn run_session(
     let (ws_stream, _) = connect_async(request)
         .await
         .map_err(|error| format!("WebSocket connect failed: {error}"))?;
+
+    emit_debug(&app, "info", "WebSocket connected");
 
     let (mut write, mut read) = ws_stream.split();
     let task_id = new_task_id();
@@ -62,6 +85,8 @@ pub async fn run_session(
         .await
         .map_err(|error| format!("Failed to send run-task: {error}"))?;
 
+    emit_debug(&app, "info", "run-task sent to server");
+
     loop {
         tokio::select! {
             _ = token.cancelled() => return Ok(()),
@@ -72,17 +97,32 @@ pub async fn run_session(
                             .map_err(|error| error.to_string())?;
 
                         match event.header.event.as_str() {
-                            "task-started" => break,
-                            "task-failed" => return Err(format!("Task failed before start: {text}")),
+                            "task-started" => {
+                                emit_debug(&app, "info", "task-started received from server");
+                                break;
+                            }
+                            "task-failed" => {
+                                let error_msg = format!("Task failed before start: {text}");
+                                emit_debug(&app, "error", &error_msg);
+                                return Err(error_msg);
+                            }
                             _ => {}
                         }
                     }
                     Some(Ok(Message::Close(_))) => {
+                        emit_debug(&app, "warn", "WebSocket connection closed before task-started");
                         return Err("Connection closed before task-started".into())
                     }
                     Some(Ok(_)) => {}
-                    Some(Err(error)) => return Err(error.to_string()),
-                    None => return Err("Connection closed before task-started".into()),
+                    Some(Err(error)) => {
+                        let error_msg = format!("WebSocket error: {error}");
+                        emit_debug(&app, "error", &error_msg);
+                        return Err(error_msg);
+                    }
+                    None => {
+                        emit_debug(&app, "warn", "WebSocket connection closed before task-started");
+                        return Err("Connection closed before task-started".into())
+                    }
                 }
             }
         }
@@ -119,14 +159,39 @@ pub async fn run_session(
                             .map_err(|error| error.to_string())?;
 
                         if event.header.event == "task-failed" {
-                            return Err(format!("Task failed: {text}"));
+                            let error_msg = format!("Task failed: {text}");
+                            emit_debug(&app, "error", &error_msg);
+                            return Err(error_msg);
+                        }
+
+                        // Emit debug log for caption results
+                        if event.header.event == "result-generated" {
+                            if let Some(ref payload) = event.payload {
+                                if let Some(ref output) = payload.output {
+                                    if let Some(ref transcription) = output.transcription {
+                                        let preview: String = transcription.text.chars().take(20).collect();
+                                        emit_debug(&app, "info", &format!("Caption: {}...", preview));
+                                    }
+                                }
+                            }
                         }
 
                         handle_event(event, &caption_tx).await;
                     }
-                    Some(Ok(Message::Close(_))) | None => break,
+                    Some(Ok(Message::Close(_))) => {
+                        emit_debug(&app, "warn", "WebSocket connection closed");
+                        break;
+                    }
+                    None => {
+                        emit_debug(&app, "warn", "WebSocket connection closed");
+                        break;
+                    }
                     Some(Ok(_)) => {}
-                    Some(Err(error)) => return Err(format!("WebSocket error: {error}")),
+                    Some(Err(error)) => {
+                        let error_msg = format!("WebSocket error: {error}");
+                        emit_debug(&app, "error", &error_msg);
+                        return Err(error_msg);
+                    }
                 }
             }
         }

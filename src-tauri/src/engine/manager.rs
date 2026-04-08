@@ -8,6 +8,25 @@ use tauri::{AppHandle, Emitter, Manager};
 use tokio::sync::{broadcast, mpsc, oneshot, Mutex};
 use tokio_util::sync::CancellationToken;
 
+#[derive(Clone, serde::Serialize)]
+struct DebugLog {
+    level: String,
+    msg: String,
+    ts: u64,
+}
+
+fn emit_debug(app: &tauri::AppHandle, level: &str, msg: &str) {
+    let log = DebugLog {
+        level: level.to_string(),
+        msg: msg.to_string(),
+        ts: std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_secs(),
+    };
+    let _ = app.emit("debug:log", log);
+}
+
 fn compute_rms(samples: &[u8]) -> f32 {
     if samples.len() < 2 {
         return 0.0;
@@ -87,6 +106,7 @@ async fn run_engine(
     caption_log: Arc<Mutex<CaptionLog>>,
 ) {
     let _ = app.emit("engine:status", "starting");
+    emit_debug(&app, "info", "Engine starting");
     reset_caption_state(&caption_log, &app).await;
     show_caption_window(&app);
 
@@ -133,8 +153,11 @@ async fn run_engine(
     });
 
     match startup_rx.await {
-        Ok(Ok(())) => {}
+        Ok(Ok(())) => {
+            emit_debug(&app, "info", "Audio capture started");
+        }
         Ok(Err(error)) => {
+            emit_debug(&app, "error", &format!("Engine error: {}", error));
             let _ = app.emit("engine:error", error);
             finish_run(&manager).await;
             let _ = app.emit("engine:status", "stopped");
@@ -142,10 +165,9 @@ async fn run_engine(
             return;
         }
         Err(_) => {
-            let _ = app.emit(
-                "engine:error",
-                "Audio capture thread exited before startup completed",
-            );
+            let error_msg = "Audio capture thread exited before startup completed";
+            emit_debug(&app, "error", &format!("Engine error: {}", error_msg));
+            let _ = app.emit("engine:error", error_msg);
             finish_run(&manager).await;
             let _ = app.emit("engine:status", "stopped");
             hide_caption_window(&app);
@@ -156,9 +178,16 @@ async fn run_engine(
     let app_for_level = app.clone();
     let mut last_level_emit = Instant::now();
     const LEVEL_EMIT_INTERVAL_MS: u64 = 200;
+    let mut first_chunk_emitted = false;
 
     tokio::spawn(async move {
         while let Some(bytes) = pcm_rx.recv().await {
+            // Emit debug log for first audio chunk
+            if !first_chunk_emitted {
+                emit_debug(&app_for_level, "info", "First audio chunk received");
+                first_chunk_emitted = true;
+            }
+
             // Emit audio level every 200ms
             if last_level_emit.elapsed().as_millis() as u64 >= LEVEL_EMIT_INTERVAL_MS {
                 let rms = compute_rms(&bytes);
@@ -190,9 +219,11 @@ async fn run_engine(
 
     mark_running(&manager).await;
     let _ = app.emit("engine:status", "running");
+    emit_debug(&app, "info", "WebSocket session connecting");
 
     let mut retry = 0u32;
     let delays = [1u64, 2, 4, 8, 16];
+    let app_for_session = app.clone();
 
     loop {
         let result = client::run_session(
@@ -201,6 +232,7 @@ async fn run_engine(
             audio_tx.subscribe(),
             caption_tx.clone(),
             token.clone(),
+            app_for_session.clone(),
         )
         .await;
 
@@ -211,12 +243,15 @@ async fn run_engine(
                 retry += 1;
 
                 if retry > 5 {
-                    let _ = app.emit("engine:error", format!("Failed after 5 retries: {error}"));
+                    let error_msg = format!("Failed after 5 retries: {error}");
+                    emit_debug(&app, "error", &format!("Engine error: {}", error_msg));
+                    let _ = app.emit("engine:error", error_msg);
                     break;
                 }
 
                 let delay = delays.get(retry as usize - 1).copied().unwrap_or(16);
                 tracing::warn!("Gummy reconnect attempt {retry}/5 in {delay}s: {error}");
+                emit_debug(&app, "warn", &format!("Reconnecting ({}/5)...", retry));
                 let _ = app.emit("engine:error", format!("Reconnecting ({retry}/5)..."));
                 tokio::select! {
                     _ = token.cancelled() => break,
@@ -227,6 +262,7 @@ async fn run_engine(
     }
 
     finish_run(&manager).await;
+    emit_debug(&app, "info", "Engine stopped");
     let _ = app.emit("engine:status", "stopped");
     hide_caption_window(&app);
 }
