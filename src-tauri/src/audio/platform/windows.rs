@@ -1,3 +1,36 @@
+//! Windows audio capture implementation.
+//!
+//! ## WASAPI Loopback Limitation
+//!
+//! This module does **not** implement proper WASAPI loopback capture for system audio.
+//! When `AudioSource::SystemOutput` is selected, we use the default output device with
+//! `build_input_stream()`, which does **not** capture loopback audio on Windows.
+//!
+//! ### What happens instead
+//!
+//! On Windows, capturing from an output device without the `AUDCLNT_STREAMFLAGS_LOOPBACK`
+//! flag typically captures silence or microphone input (depending on the driver), not
+//! the actual system audio output.
+//!
+//! ### Why this is complex
+//!
+//! Proper WASAPI loopback requires:
+//! 1. Using `IAudioClient::GetService` with `IID_IAudioCaptureClient`
+//! 2. Setting `AUDCLNT_STREAMFLAGS_LOOPBACK` flag when initializing the audio client
+//! 3. Complex COM interop that goes beyond what `cpal` currently supports
+//!
+//! ### Workarounds
+//!
+//! Users who need system audio capture on Windows should:
+//! - Use a virtual audio device like VB-Cable or Virtual Audio Cable
+//! - Set the virtual device as both output and input
+//! - Select `Microphone` as the audio source and choose the virtual device
+//!
+//! ### Future work
+//!
+//! A proper implementation would require direct WASAPI COM interop or extending
+//! cpal's capabilities. See: https://github.com/RustAudio/cpal/issues/41
+
 use crate::audio::processor::{f32_to_i16, i16_to_f32, linear_resample, merge_to_mono};
 use crate::audio::{CaptureHandle, PcmSender};
 use crate::types::{AppConfig, AudioSource};
@@ -26,6 +59,13 @@ pub async fn start(config: &AppConfig, tx: PcmSender) -> Result<Box<dyn CaptureH
 
     let (device, supported_config) = match config.audio_source {
         AudioSource::SystemOutput => {
+            // WARNING: This does NOT capture system audio output (loopback).
+            // See module-level documentation for details on the WASAPI loopback limitation.
+            tracing::warn!(
+                "SystemOutput audio source selected on Windows. \
+                 WASAPI loopback is not implemented - this will NOT capture system audio. \
+                 Consider using a virtual audio cable (e.g., VB-Cable) and selecting Microphone instead."
+            );
             let device = host
                 .default_output_device()
                 .ok_or("No default output device")?;
