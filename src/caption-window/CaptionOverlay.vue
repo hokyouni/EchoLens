@@ -67,12 +67,12 @@ onMounted(async () => {
       </div>
     </div>
     <aside class="rail" @mouseenter="onRailEnter" @mouseleave="onRailLeave">
-      <button class="rail-btn" @click="hideCaptionWindow" title="隐藏" aria-label="隐藏">✕</button>
-      <button class="rail-btn" @click="focusControlWindow" title="设置" aria-label="设置">⚙</button>
-      <button class="rail-btn" @click="togglePin" :title="isPinned ? '取消穿透' : '穿透'" :aria-label="isPinned ? '取消穿透' : '穿透'">
+      <button class="rail-btn" @click="hideCaptionWindow" :title="t('caption.hideWindow')" :aria-label="t('caption.hideWindow')">✕</button>
+      <button class="rail-btn" @click="focusControlWindow" :title="t('caption.openSettings')" :aria-label="t('caption.openSettings')">⚙</button>
+      <button class="rail-btn" @click="togglePin" :title="isPinned ? t('caption.cancelClickThrough') : t('caption.clickThrough')" :aria-label="isPinned ? t('caption.cancelClickThrough') : t('caption.clickThrough')">
         {{ isPinned ? '◉' : '○' }}
       </button>
-      <button class="rail-btn" @click="toggleAlwaysOnTop" :title="isAlwaysOnTop ? '取消置顶' : '置顶'" :aria-label="isAlwaysOnTop ? '取消置顶' : '置顶'">
+      <button class="rail-btn" @click="toggleAlwaysOnTop" :title="isAlwaysOnTop ? t('caption.cancelAlwaysOnTop') : t('caption.alwaysOnTop')" :aria-label="isAlwaysOnTop ? t('caption.cancelAlwaysOnTop') : t('caption.alwaysOnTop')">
         {{ isAlwaysOnTop ? '▲' : '—' }}
       </button>
     </aside>

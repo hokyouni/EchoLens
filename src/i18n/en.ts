@@ -2,7 +2,7 @@ export default {
   engine: { start: 'Start', stop: 'Stop', starting: 'Starting…', running: 'Running', stopping: 'Stopping', stopped: 'Stopped' },
   audio: { source: 'Audio Source', system: 'System Output', mic: 'Microphone' },
   lang: { source: 'Recognition Language', target: 'Translation Target', auto: 'Auto Detect', none: 'No Translation' },
-  caption: { log: 'Caption Log', clear: 'Clear', exportSrt: 'Export SRT', exportJson: 'Export JSON', preparing: 'Preparing caption window…', waiting: 'Listening for speech…' },
+  caption: { log: 'Caption Log', clear: 'Clear', exportSrt: 'Export SRT', exportJson: 'Export JSON', preparing: 'Preparing caption window…', waiting: 'Listening for speech…', hideWindow: 'Hide caption window', openSettings: 'Open settings window', clickThrough: 'Click-through - clicks pass through to windows below', cancelClickThrough: 'Cancel click-through - window becomes clickable', alwaysOnTop: 'Always show on top', cancelAlwaysOnTop: 'Cancel always on top' },
   style: { editor: 'Caption Style', preview: 'Live Preview', presets: 'Presets', text: 'Text', bg: 'Background', window: 'Window', save: 'Save', reset: 'Reset to Default' },
   settings: { general: 'General', advanced: 'Advanced', apiKey: 'API Key', apiKeySet: '● Configured', apiKeyUnset: '○ Not configured', apiKeyEdit: 'Edit', apiKeyClear: 'Clear', uiLang: 'UI Language', chunkMs: 'Chunk Size (ms)', vad: 'Client-side VAD', macBackend: 'macOS Audio Backend', sckit: 'ScreenCaptureKit', blackhole: 'BlackHole (experimental)', invalidKeyFormat: 'Invalid key format. DashScope API keys start with "sk-"' },
   nav: { control: 'Control', log: 'Log', style: 'Style', general: 'General', advanced: 'Advanced', debug: 'Debug' },
