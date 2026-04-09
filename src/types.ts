@@ -1,6 +1,7 @@
 export type AudioSource = 'system_output' | 'microphone'
 export type MacOsAudioBackend = 'screen_capture_kit' | 'black_hole'
 export type EngineStatus = 'stopped' | 'starting' | 'running' | 'stopping'
+export type OverlayReason = 'user' | 'engine_start' | 'engine_stop'
 
 export interface CaptionItem {
   sentence_id: number
@@ -43,6 +44,32 @@ export interface AppConfig {
   chunk_ms: number
   vad_enabled: boolean
   max_end_silence_ms: number
+}
+
+export interface OverlayBounds {
+  x: number
+  y: number
+  width: number
+  height: number
+}
+
+export interface OverlayEvent {
+  action: string
+  ts: number
+  error: string | null
+}
+
+export interface OverlayState {
+  visible: boolean
+  manual_hidden_this_run: boolean
+  click_through: boolean
+  always_on_top: boolean
+  visible_on_all_workspaces_requested: boolean
+  fullscreen_assist_active: boolean
+  caption_bounds: OverlayBounds | null
+  caption_rail_bounds: OverlayBounds | null
+  last_action: string | null
+  last_error: string | null
 }
 
 export const DEFAULT_CAPTION_STYLE: CaptionStyle = {

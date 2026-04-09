@@ -13,16 +13,19 @@ import AppLayout from './layout/AppLayout.vue'
 import { useEngineStore } from '../stores/engine'
 import { useCaptionStore } from '../stores/caption'
 import { useConfigStore } from '../stores/config'
+import { useOverlayStore } from '../stores/overlay'
 
 const engineStore = useEngineStore()
 const captionStore = useCaptionStore()
 const configStore = useConfigStore()
+const overlayStore = useOverlayStore()
 
 onMounted(async () => {
   await Promise.all([
     configStore.init(),
     engineStore.init(),
     captionStore.init(),
+    overlayStore.init(),
   ])
   await configStore.load()
 })

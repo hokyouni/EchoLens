@@ -11,6 +11,7 @@ pub type EngineState = Arc<Mutex<crate::engine::manager::EngineManager>>;
 pub async fn engine_start(
     app: AppHandle,
     state: State<'_, EngineState>,
+    overlay_state: State<'_, crate::overlay::OverlayState>,
 ) -> Result<(), String> {
     let api_key = credentials::get_api_key()
         .map_err(|error| error.to_string())?
@@ -21,11 +22,23 @@ pub async fn engine_start(
 
     let shared = Arc::clone(state.inner());
     let mut manager = shared.lock().await;
-    manager.start(shared.clone(), app, config, api_key).await
+    manager
+        .start(shared.clone(), app.clone(), config, api_key)
+        .await?;
+    drop(manager);
+
+    if let Err(error) = crate::overlay::handle_engine_started(&app, overlay_state.inner()) {
+        crate::overlay::report_engine_overlay_follow_up_error(&app, "start", &error);
+    }
+    Ok(())
 }
 
 #[tauri::command]
-pub async fn engine_stop(state: State<'_, EngineState>) -> Result<(), String> {
+pub async fn engine_stop(
+    app: AppHandle,
+    state: State<'_, EngineState>,
+    overlay_state: State<'_, crate::overlay::OverlayState>,
+) -> Result<(), String> {
     // First, signal cancellation while holding the lock
     let task_handle = {
         let mut manager = state.lock().await;
@@ -35,6 +48,10 @@ pub async fn engine_stop(state: State<'_, EngineState>) -> Result<(), String> {
     // Then, wait for the task without holding the lock to avoid deadlock
     if let Some(handle) = task_handle {
         let _ = handle.await;
+    }
+
+    if let Err(error) = crate::overlay::handle_engine_stopped(&app, overlay_state.inner()) {
+        crate::overlay::report_engine_overlay_follow_up_error(&app, "stop", &error);
     }
     Ok(())
 }
@@ -68,8 +85,7 @@ pub async fn config_set(app: AppHandle, config: AppConfig) -> Result<(), String>
 
 #[tauri::command]
 pub async fn key_set(_key: String) -> Result<(), String> {
-    credentials::set_api_key(&_key)
-        .map_err(|_| "Failed to store API key".to_string())
+    credentials::set_api_key(&_key).map_err(|_| "Failed to store API key".to_string())
 }
 
 #[tauri::command]

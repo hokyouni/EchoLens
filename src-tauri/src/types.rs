@@ -139,7 +139,8 @@ mod tests {
         let json = serde_json::to_string(&pos).unwrap();
         assert_eq!(json, r#"{"type":"floating","x":100,"y":200}"#);
 
-        let back: CaptionPosition = serde_json::from_str(r#"{"type":"floating","x":50,"y":80}"#).unwrap();
+        let back: CaptionPosition =
+            serde_json::from_str(r#"{"type":"floating","x":50,"y":80}"#).unwrap();
         assert_eq!(back, CaptionPosition::Floating { x: 50, y: 80 });
     }
 

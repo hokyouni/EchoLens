@@ -38,6 +38,21 @@
         "maximizable": false,
         "fullscreen": false,
         "visible": false
+      },
+      {
+        "label": "caption-rail",
+        "title": "",
+        "url": "/caption-rail",
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "width": 40,
+        "height": 150,
+        "resizable": false,
+        "maximizable": false,
+        "fullscreen": false,
+        "visible": false
       }
     ],
     "security": {

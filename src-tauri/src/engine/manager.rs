@@ -1,5 +1,5 @@
-use crate::caption::model::CaptionLog;
 use crate::audio;
+use crate::caption::model::CaptionLog;
 use crate::debug::emit_debug;
 use crate::gummy::client::{self, CaptionEvent};
 use crate::types::{AppConfig, CaptionItem};
@@ -78,7 +78,14 @@ impl EngineManager {
         self.cancel = Some(token.clone());
 
         let caption_log = Arc::clone(&self.caption_log);
-        let handle = tokio::spawn(run_engine(manager, app, config, api_key, token, caption_log));
+        let handle = tokio::spawn(run_engine(
+            manager,
+            app,
+            config,
+            api_key,
+            token,
+            caption_log,
+        ));
         self.task_handle = Some(handle);
 
         Ok(())
@@ -109,7 +116,6 @@ async fn run_engine(
     let _ = app.emit("engine:status", "starting");
     emit_debug(&app, "info", "Engine starting");
     reset_caption_state(&caption_log, &app).await;
-    show_caption_window(&app);
 
     let (audio_tx, _) = broadcast::channel::<Vec<u8>>(64);
     let (caption_tx, mut caption_rx) = mpsc::channel::<CaptionEvent>(64);
@@ -162,7 +168,7 @@ async fn run_engine(
             let _ = app.emit("engine:error", error);
             finish_run(&manager).await;
             let _ = app.emit("engine:status", "stopped");
-            hide_caption_window(&app);
+            sync_overlay_engine_stopped(&app);
             return;
         }
         Err(_) => {
@@ -171,7 +177,7 @@ async fn run_engine(
             let _ = app.emit("engine:error", error_msg);
             finish_run(&manager).await;
             let _ = app.emit("engine:status", "stopped");
-            hide_caption_window(&app);
+            sync_overlay_engine_stopped(&app);
             return;
         }
     }
@@ -265,7 +271,7 @@ async fn run_engine(
     finish_run(&manager).await;
     emit_debug(&app, "info", "Engine stopped");
     let _ = app.emit("engine:status", "stopped");
-    hide_caption_window(&app);
+    sync_overlay_engine_stopped(&app);
 }
 
 async fn mark_running(manager: &Arc<Mutex<EngineManager>>) {
@@ -284,15 +290,11 @@ async fn reset_caption_state(caption_log: &Arc<Mutex<CaptionLog>>, app: &AppHand
     let _ = app.emit("caption:clear", ());
 }
 
-fn show_caption_window(app: &AppHandle) {
-    if let Some(caption_win) = app.get_webview_window("caption") {
-        let _ = caption_win.show();
-    }
-}
+fn sync_overlay_engine_stopped(app: &AppHandle) {
+    let overlay_state = app.state::<crate::overlay::OverlayState>();
 
-fn hide_caption_window(app: &AppHandle) {
-    if let Some(caption_win) = app.get_webview_window("caption") {
-        let _ = caption_win.hide();
+    if let Err(error) = crate::overlay::handle_engine_stopped(app, overlay_state.inner()) {
+        crate::overlay::report_engine_overlay_follow_up_error(app, "stop", &error);
     }
 }
 

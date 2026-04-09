@@ -2,7 +2,7 @@
 
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi, type Mock } from 'vitest'
 
 import CaptionOverlay from '../../caption-window/CaptionOverlay.vue'
 import { useCaptionStore } from '../../stores/caption'
@@ -57,16 +57,42 @@ test('shows nothing when current is null', () => {
   expect(wrapper.find('.caption-previous').exists()).toBe(false)
 })
 
-test('pin button calls set_caption_ignore_cursor command', async () => {
-  const { invoke } = await import('@tauri-apps/api/core')
+test('registers move and resize listeners so the rail stays attached', async () => {
+  const { getCurrentWindow } = await import('@tauri-apps/api/window')
+
+  mount(CaptionOverlay)
+
+  const windowHandle = getCurrentWindow()
+  expect(windowHandle.onMoved).toHaveBeenCalled()
+  expect(windowHandle.onResized).toHaveBeenCalled()
+})
+
+test('cleans up async listener registrations after unmount', async () => {
+  let resolveMoved!: (cleanup: () => void) => void
+  let resolveResized!: (cleanup: () => void) => void
+  const movedCleanup = vi.fn()
+  const resizedCleanup = vi.fn()
+  const { getCurrentWindow } = await import('@tauri-apps/api/window')
+  const windowHandle = getCurrentWindow() as ReturnType<typeof getCurrentWindow> & {
+    onMoved: Mock
+    onResized: Mock
+  }
+
+  windowHandle.onMoved.mockReturnValueOnce(new Promise((resolve) => {
+    resolveMoved = resolve
+  }))
+  windowHandle.onResized.mockReturnValueOnce(new Promise((resolve) => {
+    resolveResized = resolve
+  }))
 
   const wrapper = mount(CaptionOverlay)
-  // Pin button shows "◉" when pinned, "○" when not pinned
-  const pinBtn = wrapper.findAll('.rail-btn').find(btn => btn.text() === '○')
-  await pinBtn?.trigger('click')
 
-  // Wait for any pending promises
-  await new Promise(resolve => setTimeout(resolve, 0))
+  wrapper.unmount()
+  resolveMoved(movedCleanup)
+  resolveResized(resizedCleanup)
+  await Promise.resolve()
+  await Promise.resolve()
 
-  expect(invoke).toHaveBeenCalledWith('set_caption_ignore_cursor', { ignore: true })
+  expect(movedCleanup).toHaveBeenCalledTimes(1)
+  expect(resizedCleanup).toHaveBeenCalledTimes(1)
 })

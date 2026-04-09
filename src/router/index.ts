@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import CaptionApp from '../caption-window/CaptionApp.vue'
+import CaptionRailApp from '../caption-window/CaptionRailApp.vue'
 import ControlApp from '../control-window/ControlApp.vue'
 import EngineControl from '../control-window/views/EngineControl.vue'
 import CaptionLog from '../control-window/views/CaptionLog.vue'
@@ -24,5 +25,6 @@ export const router = createRouter({
       ],
     },
     { path: '/caption', component: CaptionApp },
+    { path: '/caption-rail', component: CaptionRailApp },
   ],
 })

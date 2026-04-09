@@ -6,6 +6,7 @@ import { beforeEach, expect, test, vi } from 'vitest'
 
 import EngineControl from '../../control-window/views/EngineControl.vue'
 import { useEngineStore } from '../../stores/engine'
+import { useOverlayStore } from '../../stores/overlay'
 
 beforeEach(() => setActivePinia(createPinia()))
 
@@ -32,4 +33,38 @@ test('start button calls store.start', async () => {
   await wrapper.find('[data-testid="btn-start"]').trigger('click')
 
   expect(spy).toHaveBeenCalled()
+})
+
+test('shows close caption button label when overlay is visible', () => {
+  const overlayStore = useOverlayStore()
+  overlayStore.state.visible = true
+
+  const wrapper = mount(EngineControl)
+
+  expect(wrapper.text()).toContain('关闭字幕窗')
+})
+
+test('overlay toggle shows caption window with user reason when hidden', async () => {
+  const engineStore = useEngineStore()
+  engineStore.setStatus('running')
+  const overlayStore = useOverlayStore()
+  const spy = vi.spyOn(overlayStore, 'show').mockResolvedValue()
+  const wrapper = mount(EngineControl)
+
+  await wrapper.findAll('button').find((button) => button.text().includes('显示字幕窗'))?.trigger('click')
+
+  expect(spy).toHaveBeenCalledWith('user')
+})
+
+test('overlay toggle hides caption window with user reason when visible', async () => {
+  const engineStore = useEngineStore()
+  engineStore.setStatus('running')
+  const overlayStore = useOverlayStore()
+  overlayStore.state.visible = true
+  const spy = vi.spyOn(overlayStore, 'hide').mockResolvedValue()
+  const wrapper = mount(EngineControl)
+
+  await wrapper.findAll('button').find((button) => button.text().includes('关闭字幕窗'))?.trigger('click')
+
+  expect(spy).toHaveBeenCalledWith('user')
 })

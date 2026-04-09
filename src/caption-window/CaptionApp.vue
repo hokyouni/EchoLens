@@ -12,16 +12,19 @@ import StyleProvider from './StyleProvider.vue'
 import { useCaptionStore } from '../stores/caption'
 import { useConfigStore } from '../stores/config'
 import { useEngineStore } from '../stores/engine'
+import { useOverlayStore } from '../stores/overlay'
 
 const captionStore = useCaptionStore()
 const configStore = useConfigStore()
 const engineStore = useEngineStore()
+const overlayStore = useOverlayStore()
 
 onMounted(async () => {
   await Promise.all([
     configStore.init(),
     captionStore.init(),
     engineStore.init(),
+    overlayStore.init(),
   ])
   await configStore.load()
 })
