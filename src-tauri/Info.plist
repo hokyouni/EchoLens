@@ -2,7 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>EchoLens 需要系统音频采集权限以捕获桌面声音并生成实时字幕</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>EchoLens 需要麦克风权限以识别语音并生成实时字幕</string>
+	<key>NSScreenCaptureUsageDescription</key>
+	<string>EchoLens 需要屏幕录制权限以通过 ScreenCaptureKit 捕获系统输出音频</string>
 </dict>
 </plist>
