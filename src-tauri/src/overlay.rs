@@ -181,7 +181,7 @@ impl OverlayRuntimeState {
 
 pub fn rail_bounds_for(caption: &OverlayBounds, rail_width: u32) -> OverlayBounds {
     OverlayBounds {
-        x: caption.x + caption.width.saturating_sub(rail_width) as i32,
+        x: caption.x.saturating_add(caption.width as i32),
         y: caption.y,
         width: rail_width,
         height: caption.height,
@@ -520,7 +520,7 @@ mod tests {
     };
 
     #[test]
-    fn rail_bounds_clamp_to_caption_origin_when_rail_is_wider() {
+    fn rail_bounds_attach_outside_caption_even_when_caption_is_narrow() {
         let caption = OverlayBounds {
             x: 120,
             y: 48,
@@ -530,7 +530,7 @@ mod tests {
 
         let rail = rail_bounds_for(&caption, 40);
 
-        assert_eq!(rail.x, 120);
+        assert_eq!(rail.x, 150);
         assert_eq!(rail.width, 40);
         assert_eq!(rail.height, 150);
     }
@@ -603,7 +603,7 @@ mod tests {
         assert_eq!(
             rail,
             OverlayBounds {
-                x: 880,
+                x: 920,
                 y: 48,
                 width: 40,
                 height: 150,

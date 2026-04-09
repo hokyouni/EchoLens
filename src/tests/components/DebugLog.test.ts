@@ -24,6 +24,7 @@ test('renders overlay snapshot flags and recent overlay events', () => {
   overlayStore.state.manual_hidden_this_run = true
   overlayStore.state.click_through = true
   overlayStore.state.always_on_top = false
+  overlayStore.state.engine_running = true
   overlayStore.state.last_action = 'overlay_hide:user'
   overlayStore.events = [
     { action: 'overlay_hide:user', ts: 1710000000000, error: 'rail_sync_failed' },

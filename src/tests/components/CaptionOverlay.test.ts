@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, test, vi, type Mock } from 'vitest'
 
 import CaptionOverlay from '../../caption-window/CaptionOverlay.vue'
 import { useCaptionStore } from '../../stores/caption'
+import { useOverlayStore } from '../../stores/overlay'
 
 beforeEach(() => setActivePinia(createPinia()))
 
@@ -65,6 +66,35 @@ test('registers move and resize listeners so the rail stays attached', async () 
   const windowHandle = getCurrentWindow()
   expect(windowHandle.onMoved).toHaveBeenCalled()
   expect(windowHandle.onResized).toHaveBeenCalled()
+})
+
+test('syncs rail bounds on mount using the current window geometry', async () => {
+  const overlayStore = useOverlayStore()
+  const spy = vi.spyOn(overlayStore, 'syncRailBounds').mockResolvedValue()
+
+  mount(CaptionOverlay)
+  await flushPromises()
+
+  expect(spy).toHaveBeenCalledWith({
+    x: 120,
+    y: 260,
+    width: 640,
+    height: 180,
+  })
+})
+
+test('starts dragging and resize dragging from overlay handles', async () => {
+  const { getCurrentWindow } = await import('@tauri-apps/api/window')
+  const wrapper = mount(CaptionOverlay)
+  const windowHandle = getCurrentWindow()
+
+  await wrapper.find('.caption-body').trigger('mousedown')
+  await wrapper.find('.resize-left').trigger('mousedown')
+  await wrapper.find('.resize-right').trigger('mousedown')
+
+  expect(windowHandle.startDragging).toHaveBeenCalled()
+  expect(windowHandle.startResizeDragging).toHaveBeenCalledWith('West')
+  expect(windowHandle.startResizeDragging).toHaveBeenCalledWith('East')
 })
 
 test('cleans up async listener registrations after unmount', async () => {

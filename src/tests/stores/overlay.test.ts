@@ -25,6 +25,7 @@ function makeState(overrides: Partial<OverlayState> = {}): OverlayState {
     always_on_top: true,
     visible_on_all_workspaces_requested: true,
     fullscreen_assist_active: false,
+    engine_running: false,
     caption_bounds: null,
     caption_rail_bounds: null,
     last_action: 'overlay_show:user',
@@ -104,6 +105,27 @@ describe('useOverlayStore', () => {
     await store.syncRailBounds(bounds)
 
     expect(invoke).toHaveBeenCalledWith('overlay_sync_rail_bounds', { bounds })
+  })
+
+  test('show, hide, click-through, and topmost apply returned snapshots', async () => {
+    vi.mocked(invoke)
+      .mockResolvedValueOnce(makeState({ visible: true, last_action: 'overlay_show:user' }))
+      .mockResolvedValueOnce(makeState({ visible: false, last_action: 'overlay_hide:user' }))
+      .mockResolvedValueOnce(makeState({ click_through: true, last_action: 'overlay_click_through:true' }))
+      .mockResolvedValueOnce(makeState({ always_on_top: false, last_action: 'overlay_always_on_top:false' }))
+    const store = useOverlayStore()
+
+    await store.show('user')
+    expect(store.state.visible).toBe(true)
+
+    await store.hide('user')
+    expect(store.state.visible).toBe(false)
+
+    await store.setClickThrough(true)
+    expect(store.state.click_through).toBe(true)
+
+    await store.setAlwaysOnTop(false)
+    expect(store.state.always_on_top).toBe(false)
   })
 
   test('init cleans up registered listeners when refresh fails', async () => {

@@ -20,6 +20,7 @@ const defaultOverlayState = {
   always_on_top: true,
   visible_on_all_workspaces_requested: true,
   fullscreen_assist_active: false,
+  engine_running: false,
   caption_bounds: null,
   caption_rail_bounds: null,
   last_action: null,

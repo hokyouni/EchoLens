@@ -45,13 +45,20 @@ pub async fn engine_stop(
         manager.stop().await;
         manager.take_task_handle()
     };
+    let had_task_handle = task_handle.is_some();
+
     // Then, wait for the task without holding the lock to avoid deadlock
     if let Some(handle) = task_handle {
         let _ = handle.await;
     }
 
-    if let Err(error) = crate::overlay::handle_engine_stopped(&app, overlay_state.inner()) {
-        crate::overlay::report_engine_overlay_follow_up_error(&app, "stop", &error);
+    // The engine task already syncs overlay shutdown on normal teardown and
+    // failure paths. Only apply the fallback here when there was no task to wait
+    // on, so we do not emit duplicate engine-stopped overlay state.
+    if !had_task_handle {
+        if let Err(error) = crate::overlay::handle_engine_stopped(&app, overlay_state.inner()) {
+            crate::overlay::report_engine_overlay_follow_up_error(&app, "stop", &error);
+        }
     }
     Ok(())
 }
