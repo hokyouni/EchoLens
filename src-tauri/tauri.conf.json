@@ -1,7 +1,7 @@
 {
   "productName": "EchoLens",
-  "version": "0.3.3",
-  "identifier": "com.echolens.app",
+  "version": "0.3.4",
+  "identifier": "com.echolens",
   "build": {
     "beforeDevCommand": "npm run dev",
     "beforeBuildCommand": "npm run build",
