@@ -3,9 +3,11 @@ import { computed, onMounted, onUnmounted } from 'vue'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 
 import { useCaptionStore } from '../stores/caption'
+import { useConfigStore } from '../stores/config'
 import { useOverlayStore } from '../stores/overlay'
 
 const captionStore = useCaptionStore()
+const configStore = useConfigStore()
 const overlayStore = useOverlayStore()
 const windowHandle = getCurrentWindow()
 const unlisteners: Array<() => void> = []
@@ -13,6 +15,14 @@ let unmounted = false
 
 const currentCaption = computed(() => captionStore.current)
 const previousCaption = computed(() => captionStore.previous)
+const captionStyle = computed(() => configStore.config.caption_style)
+const showPreviousCaption = computed(() => {
+  return captionStyle.value.show_prev && previousCaption.value
+})
+
+function shouldShowTranslation(translation: string) {
+  return captionStyle.value.show_translation && Boolean(translation)
+}
 
 async function syncRailBounds() {
   const position = await windowHandle.outerPosition()
@@ -24,10 +34,6 @@ async function syncRailBounds() {
     width: size.width,
     height: size.height,
   })
-}
-
-async function startDragging() {
-  await windowHandle.startDragging()
 }
 
 async function registerUnlistener(unlistenerPromise: Promise<() => void>) {
@@ -65,18 +71,28 @@ onUnmounted(() => {
 
 <template>
   <div class="caption-page">
-    <div class="caption-body" @mousedown="startDragging" role="log" aria-live="polite">
-      <div v-if="previousCaption" class="caption-previous">
-        <span class="caption-text">{{ previousCaption.text }}</span>
-        <span v-if="previousCaption.translation" class="caption-translation">
-          {{ previousCaption.translation }}
-        </span>
-      </div>
-      <div v-if="currentCaption" class="caption-current">
-        <span class="caption-text">{{ currentCaption.text }}</span>
-        <span v-if="currentCaption.translation" class="caption-translation">
-          {{ currentCaption.translation }}
-        </span>
+    <div class="caption-body" data-tauri-drag-region role="log" aria-live="polite">
+      <div class="caption-surface" data-tauri-drag-region>
+        <div v-if="showPreviousCaption" class="caption-previous" data-tauri-drag-region>
+          <span class="caption-text" data-tauri-drag-region>{{ previousCaption?.text }}</span>
+          <span
+            v-if="shouldShowTranslation(previousCaption?.translation ?? '')"
+            class="caption-translation"
+            data-tauri-drag-region
+          >
+            {{ previousCaption?.translation }}
+          </span>
+        </div>
+        <div v-if="currentCaption" class="caption-current" data-tauri-drag-region>
+          <span class="caption-text" data-tauri-drag-region>{{ currentCaption.text }}</span>
+          <span
+            v-if="shouldShowTranslation(currentCaption.translation)"
+            class="caption-translation"
+            data-tauri-drag-region
+          >
+            {{ currentCaption.translation }}
+          </span>
+        </div>
       </div>
     </div>
     <div class="resize-handle resize-left" @mousedown="windowHandle.startResizeDragging('West')"></div>
@@ -87,12 +103,14 @@ onUnmounted(() => {
 <style scoped>
 .caption-page {
   position: relative;
+  display: flex;
   width: 100%;
   height: 100%;
-  border-radius: 8px;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
-  background: rgba(0, 0, 0, 0.001); /* Key: receive mouse events on transparent window */
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: transparent;
+  user-select: none;
 }
 
 .caption-body {
@@ -101,37 +119,60 @@ onUnmounted(() => {
   flex-direction: column;
   justify-content: flex-end;
   align-items: center;
-  text-align: center;
-  padding: 16px;
-  background: var(--cap-bg-color, rgba(10, 10, 10, 0.78));
-  color: var(--cap-text-color, #ffffff);
-  font-size: var(--cap-font-size, 1rem);
+  padding: 10px 12px;
   overflow: hidden;
   cursor: grab;
 }
 
+.caption-surface {
+  width: fit-content;
+  max-width: min(100%, var(--cap-max-width, 580px));
+  border-radius: var(--cap-radius, 12px);
+  border: 1px solid var(--cap-border-color, rgba(255, 255, 255, 0.14));
+  padding: var(--cap-pad-v, 8px) var(--cap-pad-h, 20px);
+  background: var(--cap-bg-color, rgba(10, 10, 10, 0.78));
+  box-shadow: var(--cap-shadow, 0 18px 40px rgba(0, 0, 0, 0.24));
+  backdrop-filter: var(--cap-blur, none);
+  -webkit-backdrop-filter: var(--cap-blur, none);
+  text-align: center;
+}
+
 .caption-previous {
-  opacity: 0.6;
+  opacity: var(--cap-prev-opacity, 0.35);
   margin-bottom: 8px;
   text-align: center;
   width: 100%;
 }
 
 .caption-current {
-  font-weight: 500;
   text-align: center;
   width: 100%;
 }
 
 .caption-text {
   display: block;
+  font-family: var(--cap-font-family, system-ui);
+  font-size: var(--cap-font-size, 1rem);
+  font-weight: var(--cap-font-weight, 500);
+  color: var(--cap-text-color, #ffffff);
+  line-height: 1.45;
+  word-break: break-word;
 }
 
 .caption-translation {
   display: block;
-  font-size: 0.85em;
-  opacity: 0.75;
+  font-family: var(--cap-font-family, system-ui);
+  font-size: calc(var(--cap-font-size, 1rem) * 0.76);
+  font-weight: var(--cap-font-weight, 500);
+  color: var(--cap-trans-color, #6A9BCC);
   margin-top: 4px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.caption-previous .caption-text,
+.caption-previous .caption-translation {
+  font-size: calc(var(--cap-font-size, 1rem) * 0.76);
 }
 
 .resize-handle {

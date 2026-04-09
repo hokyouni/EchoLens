@@ -1,6 +1,6 @@
 {
   "productName": "EchoLens",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "identifier": "com.echolens.app",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -29,6 +29,8 @@
         "transparent": true,
         "decorations": false,
         "alwaysOnTop": true,
+        "visibleOnAllWorkspaces": true,
+        "acceptFirstMouse": true,
         "skipTaskbar": true,
         "width": 800,
         "height": 150,
@@ -46,6 +48,8 @@
         "transparent": true,
         "decorations": false,
         "alwaysOnTop": true,
+        "visibleOnAllWorkspaces": true,
+        "acceptFirstMouse": true,
         "skipTaskbar": true,
         "width": 40,
         "height": 150,

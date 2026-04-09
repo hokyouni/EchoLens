@@ -60,18 +60,6 @@ onMounted(async () => {
   </aside>
 </template>
 
-<style>
-html,
-body,
-#app {
-  margin: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  background: transparent;
-}
-</style>
-
 <style scoped>
 .rail {
   width: 100%;

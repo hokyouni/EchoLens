@@ -47,10 +47,12 @@ const engineStore = useEngineStore()
   flex-direction: column;
   align-items: center;
   gap: var(--space-3);
+  height: 100%;
   padding: var(--space-5) 0 var(--space-6);
   background: linear-gradient(180deg, rgba(255, 249, 241, 0.82), rgba(247, 238, 224, 0.74));
   border-right: 1px solid var(--line);
   width: 72px;
+  overflow-y: auto;
   box-sizing: border-box;
 }
 

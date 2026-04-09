@@ -199,8 +199,12 @@ pub fn overlay_show(
     state: State<'_, OverlayState>,
     reason: OverlayReason,
 ) -> Result<OverlaySnapshot, String> {
+    let warning = sync_native_overlay_preferences(&app, state.inner())?;
     set_overlay_visible(&app, true)?;
-    let snapshot = update_state(state.inner(), |overlay| overlay.show(reason))?;
+    let snapshot = update_state(state.inner(), |overlay| {
+        overlay.show(reason);
+        overlay.set_last_error(warning);
+    })?;
     Ok(emit_overlay_snapshot_best_effort(
         &app,
         state.inner(),
@@ -283,12 +287,19 @@ pub fn overlay_sync_rail_bounds(
 }
 
 pub fn handle_engine_started(app: &AppHandle, state: &OverlayState) -> Result<(), String> {
+    let warning = sync_native_overlay_preferences(app, state)?;
     let visible = update_state(state, OverlayRuntimeState::record_engine_started)?.visible;
 
     let native_result = if visible {
         set_overlay_visible(app, true)
     } else {
         set_overlay_visible(app, false)
+    };
+
+    let native_result = match (warning, native_result) {
+        (Some(warning), Ok(())) => Err(warning),
+        (Some(warning), Err(error)) => Err(format!("{error}; {warning}")),
+        (None, result) => result,
     };
 
     let snapshot = apply_runtime_effect(state, |_| {}, native_result)?;
@@ -457,12 +468,16 @@ fn apply_pair_change(
 
 fn set_window_visible(window: &tauri::WebviewWindow, visible: bool) -> Result<(), String> {
     if visible {
-        window.show().map_err(|error| {
-            format!(
-                "Failed to show overlay window '{}': {error}",
-                window.label()
-            )
-        })
+        window
+            .show()
+            .map_err(|error| {
+                format!(
+                    "Failed to show overlay window '{}': {error}",
+                    window.label()
+                )
+            })?;
+        crate::window::order_window_front(window)?;
+        Ok(())
     } else {
         window.hide().map_err(|error| {
             format!(
@@ -492,7 +507,25 @@ fn apply_window_always_on_top(
         ));
     }
 
-    crate::window::set_fullscreen_auxiliary(window, enabled)
+    crate::window::set_fullscreen_auxiliary(window, enabled)?;
+    crate::window::set_overlay_window_level(window, enabled)
+}
+
+fn sync_native_overlay_preferences(
+    app: &AppHandle,
+    state: &OverlayState,
+) -> Result<Option<String>, String> {
+    let (always_on_top, click_through) = {
+        let overlay = lock_overlay_state(state)?;
+        (overlay.always_on_top, overlay.click_through)
+    };
+
+    let warning = apply_always_on_top(app, always_on_top)?;
+    caption_window(app)?
+        .set_ignore_cursor_events(click_through)
+        .map_err(|error| format!("Failed to update caption click-through: {error}"))?;
+
+    Ok(warning)
 }
 
 fn caption_window(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {

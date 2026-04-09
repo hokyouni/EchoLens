@@ -39,6 +39,13 @@ export const useOverlayStore = defineStore('overlay', () => {
     state.value = nextState
   }
 
+  function patchState(nextPatch: Partial<OverlayState>) {
+    state.value = {
+      ...state.value,
+      ...nextPatch,
+    }
+  }
+
   function addEvent(event: OverlayEvent) {
     events.value = [event, ...events.value].slice(0, 20)
   }
@@ -50,34 +57,86 @@ export const useOverlayStore = defineStore('overlay', () => {
   }
 
   async function show(reason: OverlayReason) {
-    const snapshot = await invoke<OverlayState>('overlay_show', { reason })
-    if (snapshot) {
-      applyState(snapshot)
+    const previous = { ...state.value }
+    patchState({
+      visible: true,
+      manual_hidden_this_run: false,
+      last_action: `overlay_show:${reason}`,
+      last_error: null,
+    })
+
+    try {
+      const snapshot = await invoke<OverlayState>('overlay_show', { reason })
+      if (snapshot) {
+        applyState(snapshot)
+      }
+    } catch (error) {
+      applyState(previous)
+      throw error
     }
   }
 
   async function hide(reason: OverlayReason) {
-    const snapshot = await invoke<OverlayState>('overlay_hide', { reason })
-    if (snapshot) {
-      applyState(snapshot)
+    const previous = { ...state.value }
+    patchState({
+      visible: false,
+      manual_hidden_this_run: reason === 'user' ? previous.engine_running : false,
+      last_action: `overlay_hide:${reason}`,
+      last_error: null,
+    })
+
+    try {
+      const snapshot = await invoke<OverlayState>('overlay_hide', { reason })
+      if (snapshot) {
+        applyState(snapshot)
+      }
+    } catch (error) {
+      applyState(previous)
+      throw error
     }
   }
 
   async function setClickThrough(enabled: boolean) {
-    const snapshot = await invoke<OverlayState>('overlay_set_click_through', {
-      enabled,
+    const previous = { ...state.value }
+    patchState({
+      click_through: enabled,
+      last_action: `overlay_click_through:${enabled}`,
+      last_error: null,
     })
-    if (snapshot) {
-      applyState(snapshot)
+
+    try {
+      const snapshot = await invoke<OverlayState>('overlay_set_click_through', {
+        enabled,
+      })
+      if (snapshot) {
+        applyState(snapshot)
+      }
+    } catch (error) {
+      applyState(previous)
+      throw error
     }
   }
 
   async function setAlwaysOnTop(enabled: boolean) {
-    const snapshot = await invoke<OverlayState>('overlay_set_always_on_top', {
-      enabled,
+    const previous = { ...state.value }
+    patchState({
+      always_on_top: enabled,
+      visible_on_all_workspaces_requested: enabled,
+      fullscreen_assist_active: enabled,
+      last_action: `overlay_always_on_top:${enabled}`,
+      last_error: null,
     })
-    if (snapshot) {
-      applyState(snapshot)
+
+    try {
+      const snapshot = await invoke<OverlayState>('overlay_set_always_on_top', {
+        enabled,
+      })
+      if (snapshot) {
+        applyState(snapshot)
+      }
+    } catch (error) {
+      applyState(previous)
+      throw error
     }
   }
 

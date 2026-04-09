@@ -128,6 +128,27 @@ describe('useOverlayStore', () => {
     expect(store.state.always_on_top).toBe(false)
   })
 
+  test('show and hide update visibility optimistically before the backend responds', async () => {
+    const showDeferred = deferred<OverlayState>()
+    const hideDeferred = deferred<OverlayState>()
+    vi.mocked(invoke)
+      .mockReturnValueOnce(showDeferred.promise)
+      .mockReturnValueOnce(hideDeferred.promise)
+    const store = useOverlayStore()
+
+    const showPromise = store.show('user')
+    expect(store.state.visible).toBe(true)
+
+    showDeferred.resolve(makeState({ visible: true }))
+    await showPromise
+
+    const hidePromise = store.hide('user')
+    expect(store.state.visible).toBe(false)
+
+    hideDeferred.resolve(makeState({ visible: false }))
+    await hidePromise
+  })
+
   test('init cleans up registered listeners when refresh fails', async () => {
     const unlistenState = vi.fn()
     const unlistenEvent = vi.fn()

@@ -83,16 +83,15 @@ test('syncs rail bounds on mount using the current window geometry', async () =>
   })
 })
 
-test('starts dragging and resize dragging from overlay handles', async () => {
+test('marks the caption body as a tauri drag region and still resizes from handles', async () => {
   const { getCurrentWindow } = await import('@tauri-apps/api/window')
   const wrapper = mount(CaptionOverlay)
   const windowHandle = getCurrentWindow()
 
-  await wrapper.find('.caption-body').trigger('mousedown')
   await wrapper.find('.resize-left').trigger('mousedown')
   await wrapper.find('.resize-right').trigger('mousedown')
 
-  expect(windowHandle.startDragging).toHaveBeenCalled()
+  expect(wrapper.find('.caption-body').attributes('data-tauri-drag-region')).toBe('')
   expect(windowHandle.startResizeDragging).toHaveBeenCalledWith('West')
   expect(windowHandle.startResizeDragging).toHaveBeenCalledWith('East')
 })

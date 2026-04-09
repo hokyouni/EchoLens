@@ -32,23 +32,13 @@ onMounted(async () => {
 </script>
 
 <style>
-@import '../control-window/tokens.css';
-
-html,
-body,
-#app {
-  margin: 0;
-  padding: 0;
-  height: 100%;
-  background: var(--shell-bg);
-  font-family: var(--font-ui);
-  color: var(--ink);
-}
-
 .control-view {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  min-height: 0;
+  min-height: 100%;
 }
 </style>

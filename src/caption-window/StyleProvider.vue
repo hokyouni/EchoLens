@@ -27,13 +27,25 @@ function applyStyle() {
   // Convert hex color + opacity to rgba for reliable transparency support
   const bgColor = style.bg_color || DEFAULT_CAPTION_STYLE.bg_color
   const bgOpacity = style.bg_opacity ?? DEFAULT_CAPTION_STYLE.bg_opacity
+  const hasSurfaceFill = bgOpacity > 0.001
   const r = parseInt(bgColor.slice(1, 3), 16)
   const g = parseInt(bgColor.slice(3, 5), 16)
   const b = parseInt(bgColor.slice(5, 7), 16)
-  root.style.setProperty('--cap-bg-color', `rgba(${r}, ${g}, ${b}, ${bgOpacity})`)
+  root.style.setProperty(
+    '--cap-bg-color',
+    hasSurfaceFill ? `rgba(${r}, ${g}, ${b}, ${bgOpacity})` : 'transparent',
+  )
+  root.style.setProperty(
+    '--cap-border-color',
+    hasSurfaceFill ? 'rgba(255, 255, 255, 0.14)' : 'transparent',
+  )
+  root.style.setProperty(
+    '--cap-shadow',
+    hasSurfaceFill ? '0 18px 40px rgba(0, 0, 0, 0.24)' : 'none',
+  )
 
   const blurRadius = style.blur_radius ?? DEFAULT_CAPTION_STYLE.blur_radius
-  const blurValue = blurRadius > 0 ? `blur(${blurRadius}px)` : 'none'
+  const blurValue = hasSurfaceFill && blurRadius > 0 ? `blur(${blurRadius}px)` : 'none'
   root.style.setProperty('--cap-blur', blurValue)
   root.style.setProperty('--cap-radius', `${style.border_radius ?? DEFAULT_CAPTION_STYLE.border_radius}px`)
   root.style.setProperty('--cap-pad-h', `${style.padding_h ?? DEFAULT_CAPTION_STYLE.padding_h}px`)

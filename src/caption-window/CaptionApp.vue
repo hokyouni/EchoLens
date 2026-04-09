@@ -29,18 +29,3 @@ onMounted(async () => {
   await configStore.load()
 })
 </script>
-
-<style>
-html,
-body,
-#app {
-  margin: 0;
-  padding: 0;
-  background: transparent;
-  overflow: hidden;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  align-items: flex-end;
-}
-</style>

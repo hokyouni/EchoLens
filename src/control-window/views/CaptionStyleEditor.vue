@@ -238,7 +238,7 @@ function hexToRgb(hex: string) {
   border-radius: var(--radius-xl);
   border: 1px solid var(--line);
   background: var(--panel);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--elevation-2);
   backdrop-filter: blur(16px);
 }
 

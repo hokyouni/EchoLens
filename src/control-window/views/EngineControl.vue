@@ -29,7 +29,7 @@
         <button v-else class="btn-secondary" disabled>
           {{ t(`engine.${engineStore.status}`) }}
         </button>
-        <button class="btn-secondary" :disabled="engineStore.status === 'stopped'" @click="toggleCaptionWindow()">
+        <button data-testid="btn-overlay-toggle" class="btn-secondary" @click="toggleCaptionWindow()">
           {{ overlayToggleLabel }}
         </button>
       </div>
