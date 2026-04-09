@@ -4,7 +4,7 @@
       <div class="status-left">
         <span class="status-pill" :class="engineStore.status">{{ t(`engine.${engineStore.status}`) }}</span>
         <span class="status-note">API Key {{ configStore.hasApiKey ? '已就绪' : '未配置' }}</span>
-        <span class="status-note">字幕窗 {{ overlayVisible ? '已显示' : '已隐藏' }}</span>
+        <span class="status-note">字幕窗 {{ overlayStore.visible ? '已显示' : '已隐藏' }}</span>
         <div v-if="engineStore.isRunning" class="vu-meter">
           <span v-for="i in 5" :key="i" class="vu-bar" :class="{ active: i <= vuLevel + 1 }"></span>
         </div>
@@ -30,7 +30,7 @@
           {{ t(`engine.${engineStore.status}`) }}
         </button>
         <button class="btn-secondary" :disabled="engineStore.status === 'stopped'" @click="toggleCaptionWindow()">
-          {{ overlayVisible ? '关闭字幕窗' : '显示字幕窗' }}
+          {{ overlayToggleLabel }}
         </button>
       </div>
 
@@ -95,7 +95,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { invoke } from '@tauri-apps/api/core'
 
@@ -103,18 +103,14 @@ import { useI18n } from '../../i18n'
 import { useConfigStore } from '../../stores/config'
 import { useDebugStore } from '../../stores/debug'
 import { useEngineStore } from '../../stores/engine'
-import {
-  getCaptionWindow,
-  hideCaptionWindow,
-  showCaptionWindow,
-} from '../../shared/captionWindow'
+import { useOverlayStore } from '../../stores/overlay'
 
 const engineStore = useEngineStore()
 const configStore = useConfigStore()
 const debugStore = useDebugStore()
+const overlayStore = useOverlayStore()
 const { t } = useI18n()
 
-const overlayVisible = ref(false)
 const micPermission = ref<'granted' | 'denied' | 'not_determined'>('granted')
 
 const isWindows = navigator.platform.toLowerCase().includes('win')
@@ -132,16 +128,9 @@ const vuLevel = computed(() => {
   return 4
 })
 
-async function refreshOverlayState() {
-  const overlay = await getCaptionWindow()
-
-  if (!overlay) {
-    overlayVisible.value = false
-    return
-  }
-
-  overlayVisible.value = await overlay.isVisible()
-}
+const overlayToggleLabel = computed(() => {
+  return overlayStore.visible ? '关闭字幕窗' : '显示字幕窗'
+})
 
 function onTranslationChange() {
   configStore.config.translation_enabled = configStore.config.target_language !== ''
@@ -149,26 +138,20 @@ function onTranslationChange() {
 }
 
 async function toggleCaptionWindow() {
-  if (overlayVisible.value) {
-    await hideCaptionWindow()
+  if (overlayStore.visible) {
+    await overlayStore.hide('user')
   } else {
-    await showCaptionWindow()
+    await overlayStore.show('user')
   }
-  await refreshOverlayState()
 }
 
 onMounted(async () => {
-  void refreshOverlayState()
   await debugStore.init()
   try {
     micPermission.value = await invoke<string>('check_mic_permission') as 'granted' | 'denied' | 'not_determined'
   } catch {
     micPermission.value = 'granted'
   }
-})
-
-watch(() => engineStore.status, () => {
-  void refreshOverlayState()
 })
 </script>
 

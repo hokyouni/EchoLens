@@ -95,7 +95,10 @@ mod tests {
         assert_eq!(log.items.len(), MAX_ITEMS);
         // Oldest entries should be removed, so we should have items 10..1010
         assert_eq!(log.items[0].sentence_id, 10);
-        assert_eq!(log.items.last().unwrap().sentence_id, (MAX_ITEMS + 9) as u32);
+        assert_eq!(
+            log.items.last().unwrap().sentence_id,
+            (MAX_ITEMS + 9) as u32
+        );
     }
 
     #[test]

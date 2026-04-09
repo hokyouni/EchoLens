@@ -1,99 +1,15 @@
-import { getCurrentWindow } from '@tauri-apps/api/window'
 import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
-
-import type { CaptionPosition } from '../types'
-
-declare global {
-  interface Window {
-    __TAURI__?: unknown
-  }
-}
-
-/**
- * Get the caption overlay window instance
- */
-export async function getCaptionWindow() {
-  try {
-    // Check if we're in a Tauri context
-    if (typeof window.__TAURI__ === 'undefined') {
-      return null
-    }
-
-    const captionWindow = await WebviewWindow.getByLabel('caption')
-    return captionWindow || null
-  } catch {
-    return null
-  }
-}
-
-/**
- * Show the caption overlay window
- */
-export async function showCaptionWindow() {
-  try {
-    const win = await getCaptionWindow()
-    if (win) {
-      await win.show()
-      await win.setFocus()
-    }
-  } catch {
-    // Silently fail
-  }
-}
-
-/**
- * Hide the caption overlay window
- */
-export async function hideCaptionWindow() {
-  try {
-    const win = await getCaptionWindow()
-    if (win) {
-      await win.hide()
-    }
-  } catch {
-    // Silently fail
-  }
-}
 
 /**
  * Focus the control window
  */
 export async function focusControlWindow() {
   try {
-    const controlWindow = await WebviewWindow.getByLabel('main')
+    const controlWindow = await WebviewWindow.getByLabel('control')
     if (controlWindow) {
       await controlWindow.show()
       await controlWindow.setFocus()
     }
-  } catch {
-    // Silently fail
-  }
-}
-
-/**
- * Read the current caption window position as a floating CaptionPosition
- */
-export async function readCurrentCaptionWindowPosition(): Promise<CaptionPosition> {
-  try {
-    const position = await getCurrentWindow().outerPosition()
-    return { type: 'floating', x: position.x, y: position.y }
-  } catch {
-    return { type: 'floating', x: 0, y: 0 }
-  }
-}
-
-/**
- * Sync the caption window to a given position config
- */
-export async function syncCurrentCaptionWindowPosition(position: CaptionPosition): Promise<void> {
-  try {
-    if (typeof window.__TAURI__ === 'undefined') {
-      return
-    }
-
-    const windowHandle = getCurrentWindow()
-    const { PhysicalPosition } = await import('@tauri-apps/api/window')
-    await windowHandle.setPosition(new PhysicalPosition(position.x, position.y))
   } catch {
     // Silently fail
   }
