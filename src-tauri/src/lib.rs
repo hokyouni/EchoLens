@@ -7,6 +7,7 @@ pub mod debug;
 pub mod engine;
 pub mod gummy;
 pub mod overlay;
+pub mod permissions;
 pub mod types;
 pub mod window;
 
@@ -25,8 +26,14 @@ pub fn run() {
         .setup(|app| {
             let engine_manager = Arc::new(Mutex::new(engine::manager::EngineManager::new()));
             let overlay_state = Arc::new(StdMutex::new(overlay::OverlayRuntimeState::default()));
+            let screen_recording_permission_state = Arc::new(StdMutex::new(
+                permissions::ScreenRecordingPermissionRuntime::new(
+                    permissions::current_screen_recording_access_granted(),
+                ),
+            ));
             app.manage(engine_manager);
             app.manage(overlay_state);
+            app.manage(screen_recording_permission_state);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -43,6 +50,9 @@ pub fn run() {
             commands::caption_export_srt,
             commands::caption_export_json,
             commands::check_mic_permission,
+            commands::check_screen_recording_permission,
+            commands::request_screen_recording_permission,
+            commands::restart_app,
             overlay::overlay_get_state,
             overlay::overlay_show,
             overlay::overlay_hide,

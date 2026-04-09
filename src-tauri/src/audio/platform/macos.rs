@@ -80,7 +80,12 @@ fn select_capture_route(config: &AppConfig) -> CaptureRoute {
 }
 
 fn start_sckit(app_config: &AppConfig, tx: PcmSender) -> Result<Box<dyn CaptureHandle>, String> {
-    let content = SCShareableContent::get().map_err(|err| err.to_string())?;
+    if !crate::permissions::current_screen_recording_access_granted() {
+        return Err(crate::permissions::screen_recording_denied_message().to_string());
+    }
+
+    let content = SCShareableContent::get()
+        .map_err(|_| crate::permissions::screen_recording_restart_required_message().to_string())?;
     let display = content
         .displays()
         .into_iter()
@@ -109,7 +114,8 @@ fn start_sckit(app_config: &AppConfig, tx: PcmSender) -> Result<Box<dyn CaptureH
 
     let handler_added = stream.add_output_handler(
         move |sample: CMSampleBuffer, of_type: SCStreamOutputType| {
-            if handler_stopped.load(Ordering::SeqCst) || !matches!(of_type, SCStreamOutputType::Audio)
+            if handler_stopped.load(Ordering::SeqCst)
+                || !matches!(of_type, SCStreamOutputType::Audio)
             {
                 return;
             }
@@ -215,7 +221,9 @@ fn decode_sckit_audio_to_mono_f32(
                 .data(),
             format,
         ),
-        count if count == format.channel_count => decode_planar_sckit_buffers(audio_buffers, format),
+        count if count == format.channel_count => {
+            decode_planar_sckit_buffers(audio_buffers, format)
+        }
         count => Err(format!(
             "unsupported ScreenCaptureKit buffer layout: {count} buffers for {} channels",
             format.channel_count
@@ -339,7 +347,9 @@ fn emit_chunked_bytes(
     while pending.len() >= chunk_bytes {
         let chunk: Vec<u8> = pending.drain(..chunk_bytes).collect();
         if tx.try_send(chunk).is_err() {
-            tracing::warn!("dropping ScreenCaptureKit audio chunk because PCM channel is full or closed");
+            tracing::warn!(
+                "dropping ScreenCaptureKit audio chunk because PCM channel is full or closed"
+            );
         }
     }
 
@@ -527,10 +537,16 @@ mod tests {
         ));
 
         config.macos_audio_backend = MacOsAudioBackend::BlackHole;
-        assert!(matches!(select_capture_route(&config), CaptureRoute::BlackHole));
+        assert!(matches!(
+            select_capture_route(&config),
+            CaptureRoute::BlackHole
+        ));
 
         config.audio_source = AudioSource::Microphone;
-        assert!(matches!(select_capture_route(&config), CaptureRoute::Microphone));
+        assert!(matches!(
+            select_capture_route(&config),
+            CaptureRoute::Microphone
+        ));
     }
 
     #[test]

@@ -14,7 +14,7 @@
           v-if="!engineStore.isRunning && !engineStore.isBusy"
           data-testid="btn-start"
           class="btn-primary"
-          @click="engineStore.start()"
+          @click="startEngine()"
         >
           ▶ {{ t('engine.start') }}
         </button>
@@ -42,6 +42,40 @@
 
     <div v-if="micPermission === 'denied'" class="mic-banner">
       <span>{{ t('mic.permissionDenied') }}</span>
+    </div>
+
+    <div v-if="showScreenRecordingDeniedBanner" class="mic-banner permission-banner">
+      <span>{{ t('screenRecording.denied') }}</span>
+      <div class="banner-actions">
+        <button
+          data-testid="btn-request-screen-recording"
+          class="ghost-btn"
+          :disabled="screenRecordingBusy"
+          @click="requestScreenRecordingPermission()"
+        >
+          {{ t('screenRecording.request') }}
+        </button>
+        <button class="ghost-btn" :disabled="screenRecordingBusy" @click="refreshScreenRecordingPermission()">
+          {{ t('screenRecording.refresh') }}
+        </button>
+      </div>
+    </div>
+
+    <div v-if="showScreenRecordingRestartBanner" class="mic-banner permission-banner">
+      <span>{{ t('screenRecording.restartRequired') }}</span>
+      <div class="banner-actions">
+        <button
+          data-testid="btn-restart-app"
+          class="ghost-btn"
+          :disabled="screenRecordingBusy"
+          @click="restartApp()"
+        >
+          {{ t('screenRecording.restart') }}
+        </button>
+        <button class="ghost-btn" :disabled="screenRecordingBusy" @click="refreshScreenRecordingPermission()">
+          {{ t('screenRecording.refresh') }}
+        </button>
+      </div>
     </div>
 
     <div v-if="showWindowsSystemAudioWarning" class="mic-banner">
@@ -85,17 +119,17 @@
       </div>
       <div
         class="check-item"
-        :class="{ ok: configStore.config.audio_source === 'microphone' || configStore.config.macos_audio_backend === 'screen_capture_kit' }"
+        :class="{ ok: audioCaptureReady }"
       >
-        <span class="check-icon">✓</span>
-        <span>{{ configStore.config.audio_source === 'microphone' ? '麦克风输入' : `系统输出 · ${configStore.config.macos_audio_backend}` }}</span>
+        <span class="check-icon">{{ audioCaptureReady ? '✓' : '△' }}</span>
+        <span>{{ audioCaptureLabel }}</span>
       </div>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 
 import { invoke } from '@tauri-apps/api/core'
 
@@ -104,6 +138,7 @@ import { useConfigStore } from '../../stores/config'
 import { useDebugStore } from '../../stores/debug'
 import { useEngineStore } from '../../stores/engine'
 import { useOverlayStore } from '../../stores/overlay'
+import type { ScreenRecordingPermissionStatus } from '../../types'
 
 const engineStore = useEngineStore()
 const configStore = useConfigStore()
@@ -112,11 +147,30 @@ const overlayStore = useOverlayStore()
 const { t } = useI18n()
 
 const micPermission = ref<'granted' | 'denied' | 'not_determined'>('granted')
+const screenRecordingPermission = ref<ScreenRecordingPermissionStatus>('granted')
+const screenRecordingBusy = ref(false)
 
 const isWindows = navigator.platform.toLowerCase().includes('win')
+const isMac = navigator.platform.toLowerCase().includes('mac')
 
 const showWindowsSystemAudioWarning = computed(() => {
   return isWindows && configStore.config.audio_source === 'system_output'
+})
+
+const shouldManageScreenRecordingPermission = computed(() => {
+  return (
+    isMac
+    && configStore.config.audio_source === 'system_output'
+    && configStore.config.macos_audio_backend === 'screen_capture_kit'
+  )
+})
+
+const showScreenRecordingDeniedBanner = computed(() => {
+  return shouldManageScreenRecordingPermission.value && screenRecordingPermission.value === 'denied'
+})
+
+const showScreenRecordingRestartBanner = computed(() => {
+  return shouldManageScreenRecordingPermission.value && screenRecordingPermission.value === 'restart_required'
 })
 
 const vuLevel = computed(() => {
@@ -132,9 +186,44 @@ const overlayToggleLabel = computed(() => {
   return overlayStore.visible ? '关闭字幕窗' : '显示字幕窗'
 })
 
+const audioCaptureReady = computed(() => {
+  if (configStore.config.audio_source === 'microphone') {
+    return micPermission.value !== 'denied'
+  }
+
+  if (isMac && configStore.config.macos_audio_backend === 'screen_capture_kit') {
+    return screenRecordingPermission.value === 'granted'
+  }
+
+  return true
+})
+
+const audioCaptureLabel = computed(() => {
+  if (configStore.config.audio_source === 'microphone') {
+    return '麦克风输入'
+  }
+
+  if (isMac && configStore.config.macos_audio_backend === 'screen_capture_kit') {
+    if (screenRecordingPermission.value === 'restart_required') {
+      return '系统输出 · ScreenCaptureKit（需重启应用）'
+    }
+
+    if (screenRecordingPermission.value === 'denied') {
+      return '系统输出 · ScreenCaptureKit（缺少录屏权限）'
+    }
+  }
+
+  return `系统输出 · ${configStore.config.macos_audio_backend}`
+})
+
 function onTranslationChange() {
   configStore.config.translation_enabled = configStore.config.target_language !== ''
   void configStore.save()
+}
+
+async function startEngine() {
+  await engineStore.start()
+  await refreshScreenRecordingPermission()
 }
 
 async function toggleCaptionWindow() {
@@ -145,6 +234,51 @@ async function toggleCaptionWindow() {
   }
 }
 
+async function refreshScreenRecordingPermission() {
+  if (!shouldManageScreenRecordingPermission.value) {
+    screenRecordingPermission.value = 'granted'
+    return
+  }
+
+  try {
+    screenRecordingPermission.value = await invoke<ScreenRecordingPermissionStatus>('check_screen_recording_permission')
+  } catch {
+    screenRecordingPermission.value = 'denied'
+  }
+}
+
+async function requestScreenRecordingPermission() {
+  if (!shouldManageScreenRecordingPermission.value) {
+    return
+  }
+
+  screenRecordingBusy.value = true
+
+  try {
+    screenRecordingPermission.value = await invoke<ScreenRecordingPermissionStatus>('request_screen_recording_permission')
+  } catch {
+    screenRecordingPermission.value = 'denied'
+  } finally {
+    screenRecordingBusy.value = false
+  }
+}
+
+async function restartApp() {
+  screenRecordingBusy.value = true
+  await invoke('restart_app')
+}
+
+function handleWindowFocus() {
+  void refreshScreenRecordingPermission()
+}
+
+watch(
+  () => [configStore.config.audio_source, configStore.config.macos_audio_backend],
+  () => {
+    void refreshScreenRecordingPermission()
+  },
+)
+
 onMounted(async () => {
   await debugStore.init()
   try {
@@ -152,6 +286,13 @@ onMounted(async () => {
   } catch {
     micPermission.value = 'granted'
   }
+
+  await refreshScreenRecordingPermission()
+  window.addEventListener('focus', handleWindowFocus)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('focus', handleWindowFocus)
 })
 </script>
 
@@ -222,6 +363,20 @@ onMounted(async () => {
   background: rgba(255, 255, 255, 0.62);
   border: 1px solid var(--line);
   color: var(--ink-soft);
+}
+
+.permission-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.banner-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
 }
 
 .btn-primary,

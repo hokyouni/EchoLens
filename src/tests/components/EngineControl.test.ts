@@ -1,14 +1,28 @@
 // @vitest-environment jsdom
 
 import { mount } from '@vue/test-utils'
+import { flushPromises } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { invoke } from '@tauri-apps/api/core'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import EngineControl from '../../control-window/views/EngineControl.vue'
 import { useEngineStore } from '../../stores/engine'
 import { useOverlayStore } from '../../stores/overlay'
 
-beforeEach(() => setActivePinia(createPinia()))
+beforeEach(() => {
+  vi.restoreAllMocks()
+  setActivePinia(createPinia())
+  vi.mocked(invoke).mockReset().mockImplementation(async (command: string) => {
+    if (command === 'check_mic_permission') {
+      return 'granted'
+    }
+    if (command === 'check_screen_recording_permission') {
+      return 'granted'
+    }
+    return null
+  })
+})
 
 test('shows start button when stopped', () => {
   const wrapper = mount(EngineControl)
@@ -69,4 +83,45 @@ test('overlay toggle stays enabled even when the engine is stopped', () => {
   const wrapper = mount(EngineControl)
 
   expect(wrapper.get('[data-testid="btn-overlay-toggle"]').attributes('disabled')).toBeUndefined()
+})
+
+test('shows restart banner when screen recording permission needs relaunch on macOS', async () => {
+  vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue('MacIntel')
+  vi.mocked(invoke).mockImplementation(async (command: string) => {
+    if (command === 'check_mic_permission') {
+      return 'granted'
+    }
+    if (command === 'check_screen_recording_permission') {
+      return 'restart_required'
+    }
+    return null
+  })
+
+  const wrapper = mount(EngineControl)
+  await flushPromises()
+
+  expect(wrapper.text()).toContain('需要重启 EchoLens')
+  expect(wrapper.get('[data-testid="btn-restart-app"]').text()).toContain('立即重启')
+})
+
+test('restart button invokes restart_app when relaunch is required', async () => {
+  vi.spyOn(window.navigator, 'platform', 'get').mockReturnValue('MacIntel')
+  vi.mocked(invoke).mockImplementation(async (command: string) => {
+    if (command === 'check_mic_permission') {
+      return 'granted'
+    }
+    if (command === 'check_screen_recording_permission') {
+      return 'restart_required'
+    }
+    if (command === 'restart_app') {
+      return null
+    }
+    return null
+  })
+
+  const wrapper = mount(EngineControl)
+  await flushPromises()
+  await wrapper.get('[data-testid="btn-restart-app"]').trigger('click')
+
+  expect(invoke).toHaveBeenCalledWith('restart_app')
 })
