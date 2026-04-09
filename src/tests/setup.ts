@@ -49,12 +49,6 @@ vi.mock('@tauri-apps/api/core', () => ({
     if (command === 'check_mic_permission') {
       return 'granted'
     }
-    if (command === 'check_screen_recording_permission') {
-      return 'granted'
-    }
-    if (command === 'request_screen_recording_permission') {
-      return 'denied'
-    }
 
     return null
   }),

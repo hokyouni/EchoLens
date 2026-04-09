@@ -80,12 +80,7 @@ fn select_capture_route(config: &AppConfig) -> CaptureRoute {
 }
 
 fn start_sckit(app_config: &AppConfig, tx: PcmSender) -> Result<Box<dyn CaptureHandle>, String> {
-    if !crate::permissions::current_screen_recording_access_granted() {
-        return Err(crate::permissions::screen_recording_denied_message().to_string());
-    }
-
-    let content = SCShareableContent::get()
-        .map_err(|_| crate::permissions::screen_recording_restart_required_message().to_string())?;
+    let content = SCShareableContent::get().map_err(|err| err.to_string())?;
     let display = content
         .displays()
         .into_iter()

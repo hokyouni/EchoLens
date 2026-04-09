@@ -1,7 +1,6 @@
 use crate::config as cfg_module;
 use crate::credentials;
-use crate::permissions::{ScreenRecordingPermissionState, ScreenRecordingPermissionStatus};
-use crate::types::{AppConfig, AudioSource, CaptionItem, MacOsAudioBackend};
+use crate::types::{AppConfig, CaptionItem};
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::Mutex;
@@ -13,7 +12,6 @@ pub async fn engine_start(
     app: AppHandle,
     state: State<'_, EngineState>,
     overlay_state: State<'_, crate::overlay::OverlayState>,
-    screen_recording_permission_state: State<'_, ScreenRecordingPermissionState>,
 ) -> Result<(), String> {
     let api_key = credentials::get_api_key()
         .map_err(|error| error.to_string())?
@@ -21,7 +19,6 @@ pub async fn engine_start(
 
     let config_path = get_config_path(&app)?;
     let config = cfg_module::load(&config_path).map_err(|error| error.to_string())?;
-    ensure_capture_permissions(&config, screen_recording_permission_state.inner())?;
 
     let shared = Arc::clone(state.inner());
     let mut manager = shared.lock().await;
@@ -34,25 +31,6 @@ pub async fn engine_start(
         crate::overlay::report_engine_overlay_follow_up_error(&app, "start", &error);
     }
     Ok(())
-}
-
-#[tauri::command]
-pub fn check_screen_recording_permission(
-    state: State<'_, ScreenRecordingPermissionState>,
-) -> Result<ScreenRecordingPermissionStatus, String> {
-    crate::permissions::refresh_screen_recording_status(state.inner())
-}
-
-#[tauri::command]
-pub fn request_screen_recording_permission(
-    state: State<'_, ScreenRecordingPermissionState>,
-) -> Result<ScreenRecordingPermissionStatus, String> {
-    crate::permissions::request_screen_recording_status(state.inner())
-}
-
-#[tauri::command]
-pub fn restart_app(app: AppHandle) -> Result<(), String> {
-    app.restart()
 }
 
 #[tauri::command]
@@ -195,22 +173,6 @@ fn get_config_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
         .app_config_dir()
         .map(|dir| dir.join("config.json"))
         .map_err(|error| error.to_string())
-}
-
-fn ensure_capture_permissions(
-    config: &AppConfig,
-    screen_recording_permission_state: &ScreenRecordingPermissionState,
-) -> Result<(), String> {
-    #[cfg(target_os = "macos")]
-    {
-        if config.audio_source == AudioSource::SystemOutput
-            && config.macos_audio_backend == MacOsAudioBackend::ScreenCaptureKit
-        {
-            crate::permissions::ensure_screen_recording_ready(screen_recording_permission_state)?;
-        }
-    }
-
-    Ok(())
 }
 
 #[cfg(test)]

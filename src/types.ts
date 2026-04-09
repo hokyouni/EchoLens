@@ -2,7 +2,6 @@ export type AudioSource = 'system_output' | 'microphone'
 export type MacOsAudioBackend = 'screen_capture_kit' | 'black_hole'
 export type EngineStatus = 'stopped' | 'starting' | 'running' | 'stopping'
 export type OverlayReason = 'user' | 'engine_start' | 'engine_stop'
-export type ScreenRecordingPermissionStatus = 'granted' | 'denied' | 'restart_required'
 
 export interface CaptionItem {
   sentence_id: number
