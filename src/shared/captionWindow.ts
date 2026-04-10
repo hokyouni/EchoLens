@@ -1,16 +1,8 @@
-import { WebviewWindow } from '@tauri-apps/api/webviewWindow'
+import { invoke } from '@tauri-apps/api/core'
 
 /**
  * Focus the control window
  */
 export async function focusControlWindow() {
-  try {
-    const controlWindow = await WebviewWindow.getByLabel('control')
-    if (controlWindow) {
-      await controlWindow.show()
-      await controlWindow.setFocus()
-    }
-  } catch {
-    // Silently fail
-  }
+  await invoke('window_focus_control')
 }

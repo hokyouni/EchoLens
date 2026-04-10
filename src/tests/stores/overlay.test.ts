@@ -98,13 +98,13 @@ describe('useOverlayStore', () => {
     expect(store.events).toEqual([makeEvent({ action: 'overlay_hide:user', ts: 2 })])
   })
 
-  test('syncRailBounds forwards the bounds payload to the backend command', async () => {
+  test('syncBounds forwards the bounds payload to the backend command', async () => {
     const store = useOverlayStore()
     const bounds = { x: 10, y: 20, width: 30, height: 40 }
 
-    await store.syncRailBounds(bounds)
+    await store.syncBounds(bounds)
 
-    expect(invoke).toHaveBeenCalledWith('overlay_sync_rail_bounds', { bounds })
+    expect(invoke).toHaveBeenCalledWith('overlay_sync_bounds', { bounds })
   })
 
   test('show, hide, click-through, and topmost apply returned snapshots', async () => {

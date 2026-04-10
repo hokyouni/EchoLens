@@ -9,20 +9,21 @@ import { useConfigStore } from '../../stores/config'
 
 beforeEach(() => setActivePinia(createPinia()))
 
-test('renders preset chips', () => {
+test('renders the style editor without preset chips', () => {
   const wrapper = mount(CaptionStyleEditor)
 
-  expect(wrapper.text()).toContain('简约胶囊')
-  expect(wrapper.text()).toContain('高对比')
+  expect(wrapper.text()).toContain('字幕样式')
+  expect(wrapper.findAll('[data-preset]')).toHaveLength(0)
+  expect(wrapper.find('.stage-app').exists()).toBe(false)
 })
 
-test('applying a preset updates config', async () => {
+test('changing a style control updates config', async () => {
   const store = useConfigStore()
   const wrapper = mount(CaptionStyleEditor)
 
-  await wrapper.find('[data-preset="dark"]').trigger('click')
+  await wrapper.find('input[type="range"]').setValue(2.6)
 
-  expect(store.config.caption_style.bg_color).toBe('#0f0f0e')
+  expect(store.config.caption_style.font_size).toBe(2.6)
 })
 
 test('shows GPU warning when blur > 0', () => {

@@ -53,10 +53,14 @@ pub fn set_fullscreen_auxiliary<R: tauri::Runtime>(
         let mut behavior = ns_window.collectionBehavior();
         if enabled {
             behavior |= NSWindowCollectionBehavior::CanJoinAllSpaces;
+            behavior |= NSWindowCollectionBehavior::Stationary;
             behavior |= NSWindowCollectionBehavior::FullScreenAuxiliary;
+            behavior |= NSWindowCollectionBehavior::FullScreenDisallowsTiling;
         } else {
             behavior &= !NSWindowCollectionBehavior::CanJoinAllSpaces;
+            behavior &= !NSWindowCollectionBehavior::Stationary;
             behavior &= !NSWindowCollectionBehavior::FullScreenAuxiliary;
+            behavior &= !NSWindowCollectionBehavior::FullScreenDisallowsTiling;
         }
         ns_window.setCollectionBehavior(behavior);
 

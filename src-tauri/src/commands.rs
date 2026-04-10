@@ -168,6 +168,21 @@ pub async fn check_mic_permission() -> Result<String, String> {
     }
 }
 
+#[tauri::command]
+pub async fn window_focus_control(app: AppHandle) -> Result<(), String> {
+    let control = app
+        .get_webview_window("control")
+        .ok_or("Control window not found".to_string())?;
+
+    control
+        .show()
+        .map_err(|error| format!("Failed to show control window: {error}"))?;
+    crate::window::order_window_front(&control)?;
+    control
+        .set_focus()
+        .map_err(|error| format!("Failed to focus control window: {error}"))
+}
+
 fn get_config_path(app: &AppHandle) -> Result<std::path::PathBuf, String> {
     app.path()
         .app_config_dir()

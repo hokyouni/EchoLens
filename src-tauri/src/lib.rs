@@ -12,6 +12,7 @@ pub mod window;
 
 use std::sync::{Arc, Mutex as StdMutex};
 use tauri::Manager;
+use tauri::WindowEvent;
 // tokio::sync::Mutex is used here because commands hold the lock across .await points
 // (e.g., while awaiting WebSocket sends in engine_start/stop).
 use tokio::sync::Mutex;
@@ -22,6 +23,18 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
+        .on_window_event(|window, event| {
+            if window.label() != "caption" {
+                return;
+            }
+
+            match event {
+                WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
+                    let _ = overlay::reconcile_caption_window_geometry(&window.app_handle());
+                }
+                _ => {}
+            }
+        })
         .setup(|app| {
             let engine_manager = Arc::new(Mutex::new(engine::manager::EngineManager::new()));
             let overlay_state = Arc::new(StdMutex::new(overlay::OverlayRuntimeState::default()));
@@ -43,12 +56,13 @@ pub fn run() {
             commands::caption_export_srt,
             commands::caption_export_json,
             commands::check_mic_permission,
+            commands::window_focus_control,
             overlay::overlay_get_state,
             overlay::overlay_show,
             overlay::overlay_hide,
             overlay::overlay_set_click_through,
             overlay::overlay_set_always_on_top,
-            overlay::overlay_sync_rail_bounds,
+            overlay::overlay_sync_bounds,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

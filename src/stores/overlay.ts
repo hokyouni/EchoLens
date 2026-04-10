@@ -140,8 +140,8 @@ export const useOverlayStore = defineStore('overlay', () => {
     }
   }
 
-  async function syncRailBounds(bounds: OverlayBounds) {
-    const snapshot = await invoke<OverlayState>('overlay_sync_rail_bounds', {
+  async function syncBounds(bounds: OverlayBounds) {
+    const snapshot = await invoke<OverlayState>('overlay_sync_bounds', {
       bounds,
     })
     if (snapshot) {
@@ -215,7 +215,7 @@ export const useOverlayStore = defineStore('overlay', () => {
     hide,
     setClickThrough,
     setAlwaysOnTop,
-    syncRailBounds,
+    syncBounds,
     init,
     cleanup,
   }

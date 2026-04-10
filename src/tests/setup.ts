@@ -79,13 +79,20 @@ const mockWindowHandle = {
 
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: vi.fn(() => mockWindowHandle),
-  PhysicalSize: vi.fn((w: number, h: number) => ({ width: w, height: h })),
 }))
 
-vi.mock('@tauri-apps/api/webviewWindow', () => ({
-  WebviewWindow: {
-    getByLabel: vi.fn().mockResolvedValue(null),
-  },
+class PhysicalSizeMock {
+  width: number
+  height: number
+
+  constructor(width: number, height: number) {
+    this.width = width
+    this.height = height
+  }
+}
+
+vi.mock('@tauri-apps/api/dpi', () => ({
+  PhysicalSize: PhysicalSizeMock,
 }))
 
 vi.mock('../shared/captionWindow', () => ({

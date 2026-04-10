@@ -6,33 +6,20 @@
           <div class="eyebrow">STYLE</div>
           <h1>{{ t('style.editor') }}</h1>
         </div>
-        <div class="preset-row">
-          <button
-            v-for="preset in presets"
-            :key="preset.id"
-            :data-preset="preset.id"
-            class="preset-chip"
-            :class="{ active: activePreset === preset.id }"
-            @click="applyPreset(preset)"
-          >
-            {{ preset.label }}
-          </button>
-        </div>
       </div>
 
       <div class="preview-stage">
-        <div class="stage-app">Background content</div>
-        <div class="stage-overlay">
-          <div class="stage-copy" :style="previewBoxStyle">
+        <div class="stage-shell" :style="previewShellStyle">
+          <div class="stage-copy" :style="previewCopyStyle">
             <span class="preview-prev" :style="previewPrevStyle">上一句会在这里做轻微淡出</span>
             <span class="preview-main" :style="previewMainStyle">这就是新的浮动字幕窗样式</span>
             <span class="preview-trans" :style="previewTransStyle">A draggable caption overlay appears like this.</span>
           </div>
-          <aside class="stage-rail">
-            <span>顶</span>
-            <span>设</span>
-            <span>隐</span>
-            <span class="stage-grip">⋮⋮</span>
+          <aside class="stage-rail" aria-hidden="true">
+            <span>✕</span>
+            <span>⚙</span>
+            <span>○</span>
+            <span>▲</span>
           </aside>
         </div>
       </div>
@@ -92,11 +79,6 @@
       <article class="panel-card">
         <div class="panel-kicker">WINDOW</div>
         <h2>{{ t('style.window') }}</h2>
-        <div class="ctrl-row">
-          <span class="ctrl-label">最大宽度</span>
-          <input v-model.number="style.max_width" type="range" min="300" max="1100" step="20" @input="save()" />
-          <span class="ctrl-value">{{ style.max_width }}px</span>
-        </div>
         <div class="toggle-row">
           <span>显示上一句</span>
           <input v-model="style.show_prev" type="checkbox" @change="save()" />
@@ -111,75 +93,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 
 import { useI18n } from '../../i18n'
 import { useConfigStore } from '../../stores/config'
-import type { CaptionStyle } from '../../types'
 
 const configStore = useConfigStore()
 const { t } = useI18n()
 const style = computed(() => configStore.config.caption_style)
-const activePreset = ref('dark')
-
-const presets: Array<{ id: string; label: string; style: Partial<CaptionStyle> }> = [
-  {
-    id: 'minimal',
-    label: '简约胶囊',
-    style: {
-      bg_color: '#F8F3EA',
-      bg_opacity: 0.92,
-      text_color: '#15120f',
-      trans_color: '#4972a4',
-      border_radius: 24,
-      blur_radius: 0,
-      show_prev: false,
-    },
-  },
-  {
-    id: 'bar',
-    label: '底部栏',
-    style: {
-      bg_color: '#1E1A17',
-      bg_opacity: 0.88,
-      text_color: '#ffffff',
-      trans_color: '#a9c7ea',
-      border_radius: 0,
-      blur_radius: 4,
-    },
-  },
-  {
-    id: 'dark',
-    label: '高对比',
-    style: {
-      bg_color: '#0f0f0e',
-      bg_opacity: 0.82,
-      text_color: '#ffffff',
-      trans_color: '#b4d2f0',
-      border_radius: 14,
-      blur_radius: 0,
-      show_prev: true,
-    },
-  },
-  {
-    id: 'light',
-    label: '浅色卡片',
-    style: {
-      bg_color: '#FFF8EE',
-      bg_opacity: 0.94,
-      text_color: '#171411',
-      trans_color: '#4672a7',
-      border_radius: 18,
-      blur_radius: 0,
-    },
-  },
-]
-
-function applyPreset(preset: (typeof presets)[0]) {
-  activePreset.value = preset.id
-  Object.assign(configStore.config.caption_style, preset.style)
-  void save()
-}
 
 function save() {
   return configStore.save()
@@ -192,10 +113,18 @@ const previewBoxStyle = computed(() => {
     background: `rgba(${bgRgb},${style.value.bg_opacity})`,
     backdropFilter: style.value.blur_radius > 0 ? `blur(${style.value.blur_radius}px)` : undefined,
     borderRadius: `${style.value.border_radius}px`,
-    padding: `${style.value.padding_v}px ${style.value.padding_h}px`,
-    maxWidth: `${style.value.max_width}px`,
   }
 })
+
+const previewShellStyle = computed(() => ({
+  ...previewBoxStyle.value,
+  width: 'min(100%, 760px)',
+  boxShadow: '0 22px 40px rgba(18, 22, 32, 0.24)',
+}))
+
+const previewCopyStyle = computed(() => ({
+  padding: `${style.value.padding_v}px calc(${style.value.padding_h}px + 44px) ${style.value.padding_v}px ${style.value.padding_h}px`,
+}))
 
 const previewMainStyle = computed(() => ({
   fontFamily: style.value.font_family,
@@ -249,7 +178,7 @@ function hexToRgb(hex: string) {
 .preview-head {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: var(--space-4);
   margin-bottom: var(--space-5);
 }
@@ -269,33 +198,10 @@ function hexToRgb(hex: string) {
   color: var(--ink);
 }
 
-.preset-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.preset-chip {
-  min-height: var(--btn-h-md);
-  padding: 0 var(--btn-px-md);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.76);
-  color: var(--ink-soft);
-  cursor: pointer;
-  font-size: var(--text-sm);
-  font-family: inherit;
-}
-
-.preset-chip.active {
-  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
-  border-color: transparent;
-  color: #fff;
-  font-weight: 700;
-}
-
 .preview-stage {
-  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   overflow: hidden;
   border-radius: calc(var(--radius-xl) - 6px);
   min-height: 280px;
@@ -305,53 +211,44 @@ function hexToRgb(hex: string) {
     linear-gradient(160deg, #c0d0df 0%, #95a8bb 100%);
 }
 
-.stage-app {
-  position: absolute;
-  inset: var(--space-5);
-  border-radius: var(--radius-lg);
-  background: rgba(255, 255, 255, 0.18);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: rgba(255, 255, 255, 0.36);
-  font-size: var(--text-lg);
-}
-
-.stage-overlay {
+.stage-shell {
   position: relative;
-  z-index: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 42px;
   width: min(100%, 760px);
-  margin: auto;
-  margin-top: 72px;
   border-radius: calc(var(--radius-lg) + 4px);
   overflow: hidden;
-  box-shadow: 0 22px 40px rgba(18, 22, 32, 0.24);
 }
 
 .stage-copy {
+  position: relative;
   text-align: center;
 }
 
+.stage-copy::after {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  right: 44px;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
 .stage-rail {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 44px;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
+  justify-content: space-evenly;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-3) 0;
-  background: rgba(19, 19, 18, 0.14);
+  padding: 6px 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
   color: #fff;
   font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.08em;
-}
-
-.stage-grip {
-  margin-top: auto;
-  opacity: 0.8;
 }
 
 .preview-prev,

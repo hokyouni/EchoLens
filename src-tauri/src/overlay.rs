@@ -2,10 +2,13 @@ use crate::debug::emit_debug;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, State};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalRect, PhysicalSize, State};
+
+const CAPTION_RAIL_LOGICAL_WIDTH: u32 = 44;
+const CAPTION_MIN_WIDTH: u32 = 420;
+const CAPTION_MIN_HEIGHT: u32 = 124;
 
 pub type OverlayState = Arc<Mutex<OverlayRuntimeState>>;
-const CAPTION_RAIL_WIDTH: u32 = 40;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -98,9 +101,6 @@ impl OverlayRuntimeState {
         self.last_error = None;
     }
 
-    // This models the engine session ending. It clears session-scoped overlay
-    // state, unlike hide(OverlayReason::EngineStop), which only records a hide
-    // action without changing engine_running.
     pub fn record_engine_stopped(&mut self) {
         self.engine_running = false;
         self.visible = false;
@@ -116,9 +116,6 @@ impl OverlayRuntimeState {
         self.last_error = None;
     }
 
-    // This records a direct overlay visibility change. It intentionally does not
-    // change engine_running, unlike record_engine_stopped(), which models the
-    // whole session ending and resets session-scoped visibility state.
     pub fn hide(&mut self, reason: OverlayReason) {
         self.visible = false;
         match reason {
@@ -150,11 +147,10 @@ impl OverlayRuntimeState {
         self.last_error = None;
     }
 
-    pub fn sync_rail_bounds(&mut self, bounds: OverlayBounds) {
-        let rail_bounds = rail_bounds_for(&bounds, CAPTION_RAIL_WIDTH);
-        self.caption_bounds = Some(bounds.clone());
+    pub fn sync_bounds(&mut self, bounds: OverlayBounds, rail_bounds: OverlayBounds) {
+        self.caption_bounds = Some(bounds);
         self.caption_rail_bounds = Some(rail_bounds);
-        self.last_action = Some("overlay_sync_rail_bounds".to_string());
+        self.last_action = Some("overlay_sync_bounds".to_string());
         self.last_error = None;
     }
 
@@ -179,15 +175,6 @@ impl OverlayRuntimeState {
     }
 }
 
-pub fn rail_bounds_for(caption: &OverlayBounds, rail_width: u32) -> OverlayBounds {
-    OverlayBounds {
-        x: caption.x.saturating_add(caption.width as i32),
-        y: caption.y,
-        width: rail_width,
-        height: caption.height,
-    }
-}
-
 #[tauri::command]
 pub fn overlay_get_state(state: State<'_, OverlayState>) -> Result<OverlaySnapshot, String> {
     Ok(lock_overlay_state(state.inner())?.snapshot())
@@ -199,12 +186,9 @@ pub fn overlay_show(
     state: State<'_, OverlayState>,
     reason: OverlayReason,
 ) -> Result<OverlaySnapshot, String> {
-    let warning = sync_native_overlay_preferences(&app, state.inner())?;
-    set_overlay_visible(&app, true)?;
-    let snapshot = update_state(state.inner(), |overlay| {
-        overlay.show(reason);
-        overlay.set_last_error(warning);
-    })?;
+    let snapshot = update_state(state.inner(), |overlay| overlay.show(reason))?;
+    let native_result = warning_as_result(sync_overlay_runtime(&app, &snapshot)?);
+    let snapshot = apply_runtime_effect(state.inner(), |_| {}, native_result)?;
     Ok(emit_overlay_snapshot_best_effort(
         &app,
         state.inner(),
@@ -218,8 +202,9 @@ pub fn overlay_hide(
     state: State<'_, OverlayState>,
     reason: OverlayReason,
 ) -> Result<OverlaySnapshot, String> {
-    set_overlay_visible(&app, false)?;
     let snapshot = update_state(state.inner(), |overlay| overlay.hide(reason))?;
+    let native_result = warning_as_result(sync_overlay_runtime(&app, &snapshot)?);
+    let snapshot = apply_runtime_effect(state.inner(), |_| {}, native_result)?;
     Ok(emit_overlay_snapshot_best_effort(
         &app,
         state.inner(),
@@ -233,11 +218,9 @@ pub fn overlay_set_click_through(
     state: State<'_, OverlayState>,
     enabled: bool,
 ) -> Result<OverlaySnapshot, String> {
-    caption_window(&app)?
-        .set_ignore_cursor_events(enabled)
-        .map_err(|error| format!("Failed to update caption click-through: {error}"))?;
-
     let snapshot = update_state(state.inner(), |overlay| overlay.set_click_through(enabled))?;
+    let native_result = warning_as_result(sync_overlay_runtime(&app, &snapshot)?);
+    let snapshot = apply_runtime_effect(state.inner(), |_| {}, native_result)?;
     Ok(emit_overlay_snapshot_best_effort(
         &app,
         state.inner(),
@@ -251,11 +234,9 @@ pub fn overlay_set_always_on_top(
     state: State<'_, OverlayState>,
     enabled: bool,
 ) -> Result<OverlaySnapshot, String> {
-    let warning = apply_always_on_top(&app, enabled)?;
-    let snapshot = update_state(state.inner(), |overlay| {
-        overlay.set_always_on_top(enabled);
-        overlay.set_last_error(warning);
-    })?;
+    let snapshot = update_state(state.inner(), |overlay| overlay.set_always_on_top(enabled))?;
+    let native_result = warning_as_result(sync_overlay_runtime(&app, &snapshot)?);
+    let snapshot = apply_runtime_effect(state.inner(), |_| {}, native_result)?;
     Ok(emit_overlay_snapshot_best_effort(
         &app,
         state.inner(),
@@ -264,21 +245,20 @@ pub fn overlay_set_always_on_top(
 }
 
 #[tauri::command]
-pub fn overlay_sync_rail_bounds(
+pub fn overlay_sync_bounds(
     app: AppHandle,
     state: State<'_, OverlayState>,
     bounds: OverlayBounds,
 ) -> Result<OverlaySnapshot, String> {
-    let rail_bounds = rail_bounds_for(&bounds, CAPTION_RAIL_WIDTH);
-    let rail_window = rail_window(&app)?;
-    rail_window
-        .set_position(PhysicalPosition::new(rail_bounds.x, rail_bounds.y))
-        .map_err(|error| format!("Failed to move caption rail window: {error}"))?;
-    rail_window
-        .set_size(PhysicalSize::new(rail_bounds.width, rail_bounds.height))
-        .map_err(|error| format!("Failed to resize caption rail window: {error}"))?;
-
-    let snapshot = update_state(state.inner(), |overlay| overlay.sync_rail_bounds(bounds))?;
+    let scale = caption_scale_factor(&app);
+    let rail_bounds = derive_caption_rail_bounds(&bounds, scale);
+    let snapshot = update_state(state.inner(), |overlay| overlay.sync_bounds(bounds, rail_bounds))?;
+    let warning = if snapshot.visible && snapshot.click_through {
+        sync_caption_rail_bounds_best_effort(&app, &snapshot.caption_rail_bounds.clone().unwrap_or_default())
+    } else {
+        None
+    };
+    let snapshot = apply_runtime_effect(state.inner(), |_| {}, warning_as_result(warning))?;
     Ok(emit_overlay_snapshot_best_effort(
         &app,
         state.inner(),
@@ -287,21 +267,8 @@ pub fn overlay_sync_rail_bounds(
 }
 
 pub fn handle_engine_started(app: &AppHandle, state: &OverlayState) -> Result<(), String> {
-    let warning = sync_native_overlay_preferences(app, state)?;
-    let visible = update_state(state, OverlayRuntimeState::record_engine_started)?.visible;
-
-    let native_result = if visible {
-        set_overlay_visible(app, true)
-    } else {
-        set_overlay_visible(app, false)
-    };
-
-    let native_result = match (warning, native_result) {
-        (Some(warning), Ok(())) => Err(warning),
-        (Some(warning), Err(error)) => Err(format!("{error}; {warning}")),
-        (None, result) => result,
-    };
-
+    let snapshot = update_state(state, OverlayRuntimeState::record_engine_started)?;
+    let native_result = warning_as_result(sync_overlay_runtime(app, &snapshot)?);
     let snapshot = apply_runtime_effect(state, |_| {}, native_result)?;
     let _ = emit_overlay_snapshot_best_effort(app, state, snapshot);
 
@@ -309,8 +276,9 @@ pub fn handle_engine_started(app: &AppHandle, state: &OverlayState) -> Result<()
 }
 
 pub fn handle_engine_stopped(app: &AppHandle, state: &OverlayState) -> Result<(), String> {
-    update_state(state, OverlayRuntimeState::record_engine_stopped)?;
-    let snapshot = apply_runtime_effect(state, |_| {}, set_overlay_visible(app, false))?;
+    let snapshot = update_state(state, OverlayRuntimeState::record_engine_stopped)?;
+    let native_result = warning_as_result(sync_overlay_runtime(app, &snapshot)?);
+    let snapshot = apply_runtime_effect(state, |_| {}, native_result)?;
     let _ = emit_overlay_snapshot_best_effort(app, state, snapshot);
     Ok(())
 }
@@ -387,95 +355,45 @@ fn emit_overlay_snapshot_best_effort(
     }
 }
 
-fn set_overlay_visible(app: &AppHandle, visible: bool) -> Result<(), String> {
-    let caption = caption_window(app)?;
-    let rail = rail_window(app)?;
-    let caption_was_visible = caption
-        .is_visible()
-        .map_err(|error| format!("Failed to read caption visibility: {error}"))?;
-    let rail_was_visible = rail
-        .is_visible()
-        .map_err(|error| format!("Failed to read caption rail visibility: {error}"))?;
-
-    apply_pair_change(
-        || set_window_visible(&caption, visible),
-        || set_window_visible(&rail, visible),
-        || set_window_visible(&caption, caption_was_visible),
-        || set_window_visible(&rail, rail_was_visible),
-    )?;
-
-    Ok(())
-}
-
 fn apply_always_on_top(app: &AppHandle, enabled: bool) -> Result<Option<String>, String> {
     let caption = caption_window(app)?;
-    let rail = rail_window(app)?;
-    let caption_was_always_on_top = caption
-        .is_always_on_top()
-        .map_err(|error| format!("Failed to read caption always-on-top: {error}"))?;
-    let rail_was_always_on_top = rail
-        .is_always_on_top()
-        .map_err(|error| format!("Failed to read caption rail always-on-top: {error}"))?;
     let warnings = std::cell::RefCell::new(Vec::new());
 
-    apply_pair_change(
-        || apply_window_always_on_top(&caption, enabled, &warnings),
-        || apply_window_always_on_top(&rail, enabled, &warnings),
-        || {
-            apply_window_always_on_top(
-                &caption,
-                caption_was_always_on_top,
-                &std::cell::RefCell::new(Vec::new()),
-            )
-        },
-        || {
-            apply_window_always_on_top(
-                &rail,
-                rail_was_always_on_top,
-                &std::cell::RefCell::new(Vec::new()),
-            )
-        },
-    )?;
-
-    Ok(warnings.into_inner().into_iter().next())
-}
-
-fn apply_pair_change(
-    apply_first: impl FnOnce() -> Result<(), String>,
-    apply_second: impl FnOnce() -> Result<(), String>,
-    rollback_first: impl FnOnce() -> Result<(), String>,
-    rollback_second: impl FnOnce() -> Result<(), String>,
-) -> Result<(), String> {
-    apply_first()?;
-
-    if let Err(error) = apply_second() {
-        let rollback_second_error = rollback_second().err();
-        let rollback_first_error = rollback_first().err();
-
-        return Err(match (rollback_second_error, rollback_first_error) {
-            (Some(second), Some(first)) => {
-                format!("{error}; rollback failed: {second}; rollback failed: {first}")
-            }
-            (Some(rollback), None) | (None, Some(rollback)) => {
-                format!("{error}; rollback failed: {rollback}")
-            }
-            (None, None) => error,
-        });
+    apply_window_always_on_top(&caption, enabled, &warnings)?;
+    if let Some(rail) = maybe_caption_rail_window(app) {
+        if let Err(error) = apply_window_always_on_top(&rail, enabled, &warnings) {
+            warnings
+                .borrow_mut()
+                .push(format!("Failed to update always-on-top for caption rail: {error}"));
+        }
     }
 
-    Ok(())
+    if enabled
+        && caption
+            .is_visible()
+            .map_err(|error| format!("Failed to read caption visibility: {error}"))?
+    {
+        crate::window::order_window_front(&caption)?;
+        if let Some(rail) = maybe_caption_rail_window(app) {
+            if let Err(error) = crate::window::order_window_front(&rail) {
+                warnings
+                    .borrow_mut()
+                    .push(format!("Failed to bring caption rail to front: {error}"));
+            }
+        }
+    }
+
+    Ok(join_warnings(warnings.into_inner()))
 }
 
 fn set_window_visible(window: &tauri::WebviewWindow, visible: bool) -> Result<(), String> {
     if visible {
-        window
-            .show()
-            .map_err(|error| {
-                format!(
-                    "Failed to show overlay window '{}': {error}",
-                    window.label()
-                )
-            })?;
+        window.show().map_err(|error| {
+            format!(
+                "Failed to show overlay window '{}': {error}",
+                window.label()
+            )
+        })?;
         crate::window::order_window_front(window)?;
         Ok(())
     } else {
@@ -511,21 +429,30 @@ fn apply_window_always_on_top(
     crate::window::set_overlay_window_level(window, enabled)
 }
 
-fn sync_native_overlay_preferences(
+fn sync_overlay_runtime(
     app: &AppHandle,
-    state: &OverlayState,
+    snapshot: &OverlaySnapshot,
 ) -> Result<Option<String>, String> {
-    let (always_on_top, click_through) = {
-        let overlay = lock_overlay_state(state)?;
-        (overlay.always_on_top, overlay.click_through)
-    };
-
-    let warning = apply_always_on_top(app, always_on_top)?;
+    let mut warnings = Vec::new();
+    if let Some(warning) = apply_always_on_top(app, snapshot.always_on_top)? {
+        warnings.push(warning);
+    }
     caption_window(app)?
-        .set_ignore_cursor_events(click_through)
+        .set_ignore_cursor_events(snapshot.click_through)
         .map_err(|error| format!("Failed to update caption click-through: {error}"))?;
+    if let Some(rail) = maybe_caption_rail_window(app) {
+        if let Err(error) = rail.set_ignore_cursor_events(false) {
+            warnings.push(format!("Failed to keep caption rail interactive: {error}"));
+        }
+    }
+    if snapshot.visible {
+        if let Err(error) = reconcile_caption_window_geometry(app) {
+            warnings.push(format!("Failed to reconcile caption window geometry: {error}"));
+        }
+    }
+    sync_overlay_visibility(app, snapshot, &mut warnings)?;
 
-    Ok(warning)
+    Ok(join_warnings(warnings))
 }
 
 fn caption_window(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
@@ -533,9 +460,236 @@ fn caption_window(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
         .ok_or("Caption window not found".to_string())
 }
 
-fn rail_window(app: &AppHandle) -> Result<tauri::WebviewWindow, String> {
+fn maybe_caption_rail_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     app.get_webview_window("caption-rail")
-        .ok_or("Caption rail window not found".to_string())
+}
+
+fn resolve_caption_monitor(
+    caption: &tauri::WebviewWindow,
+    position: &PhysicalPosition<i32>,
+    size: &PhysicalSize<u32>,
+) -> Result<Option<tauri::window::Monitor>, String> {
+    if let Some(monitor) = caption
+        .current_monitor()
+        .map_err(|error| format!("Failed to read current monitor: {error}"))?
+    {
+        return Ok(Some(monitor));
+    }
+
+    let center_x = position.x as f64 + size.width as f64 / 2.0;
+    let center_y = position.y as f64 + size.height as f64 / 2.0;
+
+    if let Some(monitor) = caption
+        .monitor_from_point(center_x, center_y)
+        .map_err(|error| format!("Failed to resolve monitor from point: {error}"))?
+    {
+        return Ok(Some(monitor));
+    }
+
+    caption
+        .primary_monitor()
+        .map_err(|error| format!("Failed to read primary monitor: {error}"))
+}
+
+fn clamp_caption_bounds_to_work_area(
+    bounds: &OverlayBounds,
+    work_area: &PhysicalRect<i32, u32>,
+) -> OverlayBounds {
+    let max_width = work_area.size.width.max(1);
+    let max_height = work_area.size.height.max(1);
+    let next_width = bounds.width.min(max_width);
+    let next_height = bounds.height.min(max_height);
+
+    let work_x = i64::from(work_area.position.x);
+    let work_y = i64::from(work_area.position.y);
+    let work_width = i64::from(work_area.size.width);
+    let work_height = i64::from(work_area.size.height);
+    let width = i64::from(next_width);
+    let height = i64::from(next_height);
+
+    let max_x = (work_x + work_width - width).max(work_x);
+    let max_y = (work_y + work_height - height).max(work_y);
+    let next_x = i64::from(bounds.x).clamp(work_x, max_x) as i32;
+    let next_y = i64::from(bounds.y).clamp(work_y, max_y) as i32;
+
+    OverlayBounds {
+        x: next_x,
+        y: next_y,
+        width: next_width.max(CAPTION_MIN_WIDTH.min(max_width)),
+        height: next_height.max(CAPTION_MIN_HEIGHT.min(max_height)),
+    }
+}
+
+fn clamp_caption_bounds_to_monitor(bounds: &OverlayBounds, monitor: &tauri::window::Monitor) -> OverlayBounds {
+    clamp_caption_bounds_to_work_area(bounds, monitor.work_area())
+}
+
+fn apply_caption_bounds(
+    caption: &tauri::WebviewWindow,
+    current: &OverlayBounds,
+    next: &OverlayBounds,
+) -> Result<(), String> {
+    if current.width != next.width || current.height != next.height {
+        caption
+            .set_size(PhysicalSize::new(next.width, next.height))
+            .map_err(|error| format!("Failed to resize caption window into monitor bounds: {error}"))?;
+    }
+
+    if current.x != next.x || current.y != next.y {
+        caption
+            .set_position(PhysicalPosition::new(next.x, next.y))
+            .map_err(|error| format!("Failed to reposition caption window into monitor bounds: {error}"))?;
+    }
+
+    Ok(())
+}
+
+pub fn constrain_caption_window_to_monitor(app: &AppHandle) -> Result<OverlayBounds, String> {
+    let caption = caption_window(app)?;
+    let position = caption
+        .outer_position()
+        .map_err(|error| format!("Failed to read caption position: {error}"))?;
+    let size = caption
+        .outer_size()
+        .map_err(|error| format!("Failed to read caption size: {error}"))?;
+
+    let current_bounds = OverlayBounds {
+        x: position.x,
+        y: position.y,
+        width: size.width,
+        height: size.height,
+    };
+
+    let Some(monitor) = resolve_caption_monitor(&caption, &position, &size)? else {
+        return Ok(current_bounds);
+    };
+
+    let next_bounds = clamp_caption_bounds_to_monitor(&current_bounds, &monitor);
+    apply_caption_bounds(&caption, &current_bounds, &next_bounds)?;
+
+    Ok(next_bounds)
+}
+
+fn derive_caption_rail_bounds(bounds: &OverlayBounds, scale: f64) -> OverlayBounds {
+    let rail_width = ((CAPTION_RAIL_LOGICAL_WIDTH as f64) * scale).round() as u32;
+    let rail_width = rail_width.min(bounds.width.max(rail_width));
+
+    OverlayBounds {
+        x: bounds.x + bounds.width as i32 - rail_width as i32,
+        y: bounds.y,
+        width: rail_width,
+        height: bounds.height.max(1),
+    }
+}
+
+fn caption_scale_factor(app: &AppHandle) -> f64 {
+    caption_window(app)
+        .and_then(|w| w.scale_factor().map_err(|e| e.to_string()))
+        .unwrap_or(1.0)
+}
+
+fn sync_caption_rail_bounds(app: &AppHandle, bounds: &OverlayBounds) -> Result<(), String> {
+    let rail = maybe_caption_rail_window(app).ok_or("Caption rail window not found".to_string())?;
+
+    rail.set_position(PhysicalPosition::new(bounds.x, bounds.y))
+        .map_err(|error| format!("Failed to position caption rail window: {error}"))?;
+    rail.set_size(PhysicalSize::new(bounds.width, bounds.height))
+        .map_err(|error| format!("Failed to resize caption rail window: {error}"))?;
+
+    Ok(())
+}
+
+pub fn sync_caption_rail_to_caption_window(app: &AppHandle) -> Result<(), String> {
+    let caption = caption_window(app)?;
+    let position = caption
+        .outer_position()
+        .map_err(|error| format!("Failed to read caption position: {error}"))?;
+    let size = caption
+        .outer_size()
+        .map_err(|error| format!("Failed to read caption size: {error}"))?;
+
+    let bounds = OverlayBounds {
+        x: position.x,
+        y: position.y,
+        width: size.width,
+        height: size.height,
+    };
+
+    let scale = caption_scale_factor(app);
+    sync_caption_rail_bounds(app, &derive_caption_rail_bounds(&bounds, scale))
+}
+
+pub fn reconcile_caption_window_geometry(app: &AppHandle) -> Result<(), String> {
+    let bounds = constrain_caption_window_to_monitor(app)?;
+
+    if maybe_caption_rail_window(app).is_some() {
+        let scale = caption_scale_factor(app);
+        sync_caption_rail_bounds(app, &derive_caption_rail_bounds(&bounds, scale))?;
+    }
+
+    Ok(())
+}
+
+fn sync_caption_rail_bounds_best_effort(app: &AppHandle, bounds: &OverlayBounds) -> Option<String> {
+    if maybe_caption_rail_window(app).is_none() {
+        return None;
+    }
+
+    sync_caption_rail_bounds(app, bounds).err()
+}
+
+fn sync_overlay_visibility(
+    app: &AppHandle,
+    snapshot: &OverlaySnapshot,
+    warnings: &mut Vec<String>,
+) -> Result<(), String> {
+    let caption = caption_window(app)?;
+
+    if snapshot.visible {
+        set_window_visible(&caption, true)?;
+    } else {
+        if let Some(rail) = maybe_caption_rail_window(app) {
+            if let Err(error) = set_window_visible(&rail, false) {
+                warnings.push(error);
+            }
+        }
+        return set_window_visible(&caption, false);
+    }
+
+    if let Some(rail) = maybe_caption_rail_window(app) {
+        if snapshot.click_through {
+            if let Some(bounds) = snapshot.caption_rail_bounds.as_ref() {
+                if let Err(error) = sync_caption_rail_bounds(app, bounds) {
+                    warnings.push(error);
+                }
+            } else if let Err(error) = sync_caption_rail_to_caption_window(app) {
+                warnings.push(error);
+            }
+
+            if let Err(error) = set_window_visible(&rail, true) {
+                warnings.push(error);
+            }
+        } else if let Err(error) = set_window_visible(&rail, false) {
+            warnings.push(error);
+        }
+    }
+
+    Ok(())
+}
+
+fn join_warnings(warnings: Vec<String>) -> Option<String> {
+    if warnings.is_empty() {
+        None
+    } else {
+        Some(warnings.join("; "))
+    }
+}
+
+fn warning_as_result(warning: Option<String>) -> Result<(), String> {
+    match warning {
+        Some(warning) => Err(warning),
+        None => Ok(()),
+    }
 }
 
 fn now_millis() -> u64 {
@@ -548,54 +702,10 @@ fn now_millis() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::{
-        apply_pair_change, apply_runtime_effect, format_engine_overlay_follow_up_error,
-        rail_bounds_for, OverlayBounds, OverlayReason, OverlayRuntimeState,
+        apply_runtime_effect, clamp_caption_bounds_to_work_area,
+        format_engine_overlay_follow_up_error, OverlayBounds, OverlayReason, OverlayRuntimeState,
     };
-
-    #[test]
-    fn rail_bounds_attach_outside_caption_even_when_caption_is_narrow() {
-        let caption = OverlayBounds {
-            x: 120,
-            y: 48,
-            width: 30,
-            height: 150,
-        };
-
-        let rail = rail_bounds_for(&caption, 40);
-
-        assert_eq!(rail.x, 150);
-        assert_eq!(rail.width, 40);
-        assert_eq!(rail.height, 150);
-    }
-
-    #[test]
-    fn pair_change_rolls_back_first_mutation_when_second_fails() {
-        let caption_visible = std::cell::Cell::new(false);
-        let rail_visible = std::cell::Cell::new(false);
-
-        let result = apply_pair_change(
-            || {
-                caption_visible.set(true);
-                Ok(())
-            },
-            || {
-                rail_visible.set(true);
-                Err("rail failed".to_string())
-            },
-            || {
-                caption_visible.set(false);
-                Ok(())
-            },
-            || {
-                rail_visible.set(false);
-                Ok(())
-            },
-        );
-
-        assert_eq!(result, Err("rail failed".to_string()));
-        assert!(!caption_visible.get());
-        assert!(!rail_visible.get());
-    }
+    use tauri::{PhysicalPosition, PhysicalRect, PhysicalSize};
 
     #[test]
     fn runtime_effect_updates_engine_state_even_when_native_sync_fails() {
@@ -617,35 +727,13 @@ mod tests {
     #[test]
     fn overlay_follow_up_error_message_is_user_visible() {
         assert_eq!(
-            format_engine_overlay_follow_up_error("start", "caption rail window not found"),
-            "Overlay sync failed during engine start: caption rail window not found"
+            format_engine_overlay_follow_up_error("start", "caption window not found"),
+            "Overlay sync failed during engine start: caption window not found"
         );
     }
 
     #[test]
-    fn rail_bounds_align_to_right_edge_of_caption_bounds() {
-        let caption = OverlayBounds {
-            x: 120,
-            y: 48,
-            width: 800,
-            height: 150,
-        };
-
-        let rail = rail_bounds_for(&caption, 40);
-
-        assert_eq!(
-            rail,
-            OverlayBounds {
-                x: 920,
-                y: 48,
-                width: 40,
-                height: 150,
-            }
-        );
-    }
-
-    #[test]
-    fn sync_rail_bounds_updates_caption_and_rail_bounds_together() {
+    fn sync_bounds_updates_caption_bounds() {
         let mut state = OverlayRuntimeState::default();
         let bounds = OverlayBounds {
             x: 320,
@@ -653,18 +741,46 @@ mod tests {
             width: 640,
             height: 160,
         };
+        let rail_bounds = OverlayBounds {
+            x: 916,
+            y: 60,
+            width: 44,
+            height: 160,
+        };
 
-        state.sync_rail_bounds(bounds.clone());
+        state.sync_bounds(bounds.clone(), rail_bounds.clone());
 
         let snapshot = state.snapshot();
-        assert_eq!(snapshot.caption_bounds, Some(bounds.clone()));
-        assert_eq!(
-            snapshot.caption_rail_bounds,
-            Some(rail_bounds_for(&bounds, 40))
+        assert_eq!(snapshot.caption_bounds, Some(bounds));
+        assert_eq!(snapshot.caption_rail_bounds, Some(rail_bounds));
+        assert_eq!(snapshot.last_action.as_deref(), Some("overlay_sync_bounds"));
+    }
+
+    #[test]
+    fn clamp_caption_bounds_keeps_overlay_inside_monitor_work_area() {
+        let work_area = PhysicalRect {
+            position: PhysicalPosition::new(0, 25),
+            size: PhysicalSize::new(1512, 945),
+        };
+
+        let clamped = clamp_caption_bounds_to_work_area(
+            &OverlayBounds {
+                x: 1280,
+                y: 860,
+                width: 720,
+                height: 240,
+            },
+            &work_area,
         );
+
         assert_eq!(
-            snapshot.last_action.as_deref(),
-            Some("overlay_sync_rail_bounds")
+            clamped,
+            OverlayBounds {
+                x: 792,
+                y: 730,
+                width: 720,
+                height: 240,
+            }
         );
     }
 
@@ -680,7 +796,6 @@ mod tests {
         assert!(default_snapshot.visible_on_all_workspaces_requested);
         assert!(!default_snapshot.fullscreen_assist_active);
         assert!(default_snapshot.caption_bounds.is_none());
-        assert!(default_snapshot.caption_rail_bounds.is_none());
 
         state.set_click_through(true);
         let click_through_snapshot = state.snapshot();
@@ -741,7 +856,6 @@ mod tests {
         assert!(snapshot.manual_hidden_this_run);
         assert!(!snapshot.fullscreen_assist_active);
         assert!(snapshot.caption_bounds.is_none());
-        assert!(snapshot.caption_rail_bounds.is_none());
         assert_eq!(
             snapshot.last_action.as_deref(),
             Some("overlay_hide:engine_start")
@@ -772,7 +886,6 @@ mod tests {
         assert!(!snapshot.manual_hidden_this_run);
         assert!(!snapshot.fullscreen_assist_active);
         assert!(snapshot.caption_bounds.is_none());
-        assert!(snapshot.caption_rail_bounds.is_none());
         assert_eq!(snapshot.last_action.as_deref(), Some("engine_stopped"));
     }
 }

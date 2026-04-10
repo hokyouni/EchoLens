@@ -5,12 +5,8 @@ import { useRoute } from 'vue-router'
 const route = useRoute()
 
 const appModeClass = computed(() => {
-  if (route.path === '/caption') {
+  if (route.path.startsWith('/caption')) {
     return 'app-root--caption'
-  }
-
-  if (route.path === '/caption-rail') {
-    return 'app-root--caption-rail'
   }
 
   return 'app-root--control'
@@ -77,12 +73,8 @@ textarea {
 
 .app-root--caption {
   display: flex;
-  align-items: flex-end;
-  overflow: hidden;
-  background: transparent;
-}
-
-.app-root--caption-rail {
+  align-items: stretch;
+  justify-content: center;
   overflow: hidden;
   background: transparent;
 }

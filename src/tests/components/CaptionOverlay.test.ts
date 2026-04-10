@@ -5,7 +5,9 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, test, vi, type Mock } from 'vitest'
 
 import CaptionOverlay from '../../caption-window/CaptionOverlay.vue'
+import { focusControlWindow } from '../../shared/captionWindow'
 import { useCaptionStore } from '../../stores/caption'
+import { useEngineStore } from '../../stores/engine'
 import { useOverlayStore } from '../../stores/overlay'
 
 beforeEach(() => setActivePinia(createPinia()))
@@ -51,14 +53,15 @@ test('shows previous caption text', () => {
   expect(wrapper.find('.caption-current').text()).toContain('Second sentence')
 })
 
-test('shows nothing when current is null', () => {
+test('shows a waiting placeholder while the engine is running without captions', () => {
+  const engineStore = useEngineStore()
+  engineStore.status = 'running'
   const wrapper = mount(CaptionOverlay)
 
-  expect(wrapper.find('.caption-current').exists()).toBe(false)
-  expect(wrapper.find('.caption-previous').exists()).toBe(false)
+  expect(wrapper.find('.caption-empty').text()).toContain('正在监听语音输入')
 })
 
-test('registers move and resize listeners so the rail stays attached', async () => {
+test('registers move and resize listeners so overlay bounds stay current', async () => {
   const { getCurrentWindow } = await import('@tauri-apps/api/window')
 
   mount(CaptionOverlay)
@@ -68,9 +71,9 @@ test('registers move and resize listeners so the rail stays attached', async () 
   expect(windowHandle.onResized).toHaveBeenCalled()
 })
 
-test('syncs rail bounds on mount using the current window geometry', async () => {
+test('syncs bounds on mount using the current window geometry', async () => {
   const overlayStore = useOverlayStore()
-  const spy = vi.spyOn(overlayStore, 'syncRailBounds').mockResolvedValue()
+  const spy = vi.spyOn(overlayStore, 'syncBounds').mockResolvedValue()
 
   mount(CaptionOverlay)
   await flushPromises()
@@ -83,17 +86,43 @@ test('syncs rail bounds on mount using the current window geometry', async () =>
   })
 })
 
-test('marks the caption body as a tauri drag region and still resizes from handles', async () => {
+test('starts dragging from the caption body and resizes from both edges', async () => {
   const { getCurrentWindow } = await import('@tauri-apps/api/window')
   const wrapper = mount(CaptionOverlay)
   const windowHandle = getCurrentWindow()
 
+  await wrapper.find('.caption-copy').trigger('mousedown', { button: 0 })
   await wrapper.find('.resize-left').trigger('mousedown')
   await wrapper.find('.resize-right').trigger('mousedown')
 
-  expect(wrapper.find('.caption-body').attributes('data-tauri-drag-region')).toBe('')
+  expect(windowHandle.startDragging).toHaveBeenCalledTimes(1)
   expect(windowHandle.startResizeDragging).toHaveBeenCalledWith('West')
   expect(windowHandle.startResizeDragging).toHaveBeenCalledWith('East')
+})
+
+test('keeps the integrated toolbar inside the caption shell', () => {
+  const wrapper = mount(CaptionOverlay)
+
+  expect(wrapper.find('.caption-copy').exists()).toBe(true)
+  expect(wrapper.find('.caption-toolbar').exists()).toBe(true)
+})
+
+test('overlay toolbar buttons forward to overlay actions and settings focus', async () => {
+  const overlayStore = useOverlayStore()
+  const hideSpy = vi.spyOn(overlayStore, 'hide').mockResolvedValue()
+  const clickThroughSpy = vi.spyOn(overlayStore, 'setClickThrough').mockResolvedValue()
+  const alwaysOnTopSpy = vi.spyOn(overlayStore, 'setAlwaysOnTop').mockResolvedValue()
+  const wrapper = mount(CaptionOverlay)
+
+  await wrapper.find('[data-testid="overlay-hide"]').trigger('click')
+  await wrapper.find('[data-testid="overlay-settings"]').trigger('click')
+  await wrapper.find('[data-testid="overlay-click-through"]').trigger('click')
+  await wrapper.find('[data-testid="overlay-topmost"]').trigger('click')
+
+  expect(hideSpy).toHaveBeenCalledWith('user')
+  expect(vi.mocked(focusControlWindow)).toHaveBeenCalledTimes(1)
+  expect(clickThroughSpy).toHaveBeenCalledWith(true)
+  expect(alwaysOnTopSpy).toHaveBeenCalledWith(false)
 })
 
 test('cleans up async listener registrations after unmount', async () => {
