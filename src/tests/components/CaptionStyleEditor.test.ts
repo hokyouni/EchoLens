@@ -50,6 +50,23 @@ test('slider input updates preview without persisting config immediately', async
   expect(invoke).not.toHaveBeenCalledWith('config_set', expect.anything())
 })
 
+test('slider change persists the previewed config', async () => {
+  const wrapper = mount(CaptionStyleEditor)
+  const slider = wrapper.find('input[type="range"]')
+
+  ;(slider.element as HTMLInputElement).value = '2.7'
+  await slider.trigger('input')
+  vi.mocked(invoke).mockClear()
+
+  await slider.trigger('change')
+
+  expect(invoke).toHaveBeenCalledWith('config_set', {
+    config: expect.objectContaining({
+      caption_style: expect.objectContaining({ font_size: 2.7 }),
+    }),
+  })
+})
+
 test('changing a style control updates config', async () => {
   const store = useConfigStore()
   const wrapper = mount(CaptionStyleEditor)

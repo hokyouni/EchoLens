@@ -137,6 +137,21 @@ async function registerUnlistener(unlistenerPromise: Promise<() => void>) {
   return true
 }
 
+async function finalizeUserResize() {
+  if (unmounted) {
+    return
+  }
+
+  if (resizeEndTimer !== null) {
+    clearTimeout(resizeEndTimer)
+    resizeEndTimer = null
+  }
+
+  isUserResizing = false
+  await syncBounds()
+  await syncWindowHeight()
+}
+
 function startWindowDrag(event: MouseEvent) {
   if (event.button !== 0 || clickThroughEnabled.value) {
     return
@@ -175,10 +190,7 @@ function startResize(direction: 'West' | 'East', event: MouseEvent) {
   document.addEventListener(
     'mouseup',
     () => {
-      if (unmounted) return
-      if (resizeEndTimer !== null) { clearTimeout(resizeEndTimer); resizeEndTimer = null }
-      isUserResizing = false
-      void syncWindowHeight()
+      void finalizeUserResize()
     },
     { once: true },
   )
@@ -190,23 +202,17 @@ onMounted(async () => {
   const movedRegistration = registerUnlistener(windowHandle.onMoved(syncBounds))
   const resizedRegistration = registerUnlistener(
     windowHandle.onResized(async () => {
-      // Always sync bounds so the Rust-side overlay state stays current.
-      await syncBounds()
-      // If a user-initiated resize is in progress, extend the debounce and keep
-      // isUserResizing = true so syncWindowHeight is suppressed mid-drag.
-      // programmatic setSize (from syncWindowHeight itself) also fires onResized,
-      // but isUserResizing will be false for those, so they pass through normally.
-      // Fallback only: extend the safety timer while resize events keep firing.
-      // The mouseup listener in startResize is the primary path; this 2 s timer
-      // handles the edge case where macOS does not deliver mouseup to the webview.
+      // While a native user resize drag is in progress, defer backend bounds sync
+      // until the drag finishes so Rust only performs any corrective clamp once.
       if (isUserResizing) {
         if (resizeEndTimer !== null) clearTimeout(resizeEndTimer)
         resizeEndTimer = setTimeout(() => {
-          resizeEndTimer = null
-          isUserResizing = false
-          void syncWindowHeight()
+          void finalizeUserResize()
         }, 2000)
+        return
       }
+
+      await syncBounds()
     }),
   )
   const [movedRegistered, resizedRegistered] = await Promise.all([

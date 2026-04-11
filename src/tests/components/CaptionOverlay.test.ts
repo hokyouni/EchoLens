@@ -146,6 +146,29 @@ test('syncs bounds on mount using the current window geometry', async () => {
   })
 })
 
+test('defers backend bounds sync until user resize ends', async () => {
+  const overlayStore = useOverlayStore()
+  const syncSpy = vi.spyOn(overlayStore, 'syncBounds').mockResolvedValue()
+  const { getCurrentWindow } = await import('@tauri-apps/api/window')
+  const wrapper = mount(CaptionOverlay)
+  await flushPromises()
+  syncSpy.mockClear()
+
+  const windowHandle = getCurrentWindow() as ReturnType<typeof getCurrentWindow> & {
+    onResized: Mock
+  }
+  const resizedHandler = windowHandle.onResized.mock.calls[0][0] as () => Promise<void>
+
+  await wrapper.find('.resize-left').trigger('mousedown')
+  await resizedHandler()
+  expect(syncSpy).not.toHaveBeenCalled()
+
+  document.dispatchEvent(new MouseEvent('mouseup'))
+  await flushPromises()
+
+  expect(syncSpy).toHaveBeenCalledTimes(1)
+})
+
 test('starts dragging from the caption body and resizes from both edges', async () => {
   const { getCurrentWindow } = await import('@tauri-apps/api/window')
   const wrapper = mount(CaptionOverlay)
