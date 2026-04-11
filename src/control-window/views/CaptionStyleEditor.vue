@@ -11,9 +11,28 @@
       <div class="preview-stage">
         <div class="stage-shell" :style="previewShellStyle">
           <div class="stage-copy" :style="previewCopyStyle">
-            <span class="preview-prev" :style="previewPrevStyle">上一句会在这里做轻微淡出</span>
-            <span class="preview-main" :style="previewMainStyle">这就是新的浮动字幕窗样式</span>
-            <span class="preview-trans" :style="previewTransStyle">A draggable caption overlay appears like this.</span>
+            <article
+              v-for="(entry, index) in previewEntries"
+              :key="entry.id"
+              class="preview-entry"
+              :class="{ 'preview-entry-history': index < previewEntries.length - 1 }"
+            >
+              <span
+                class="preview-line"
+                :class="{ 'preview-line-nowrap': !style.line_break }"
+                :style="index < previewEntries.length - 1 ? previewPrevStyle : previewMainStyle"
+              >
+                <span class="preview-line-inner">{{ entry.text }}</span>
+              </span>
+              <span
+                v-if="style.show_translation"
+                class="preview-line preview-line-translation"
+                :class="{ 'preview-line-nowrap': !style.line_break }"
+                :style="index < previewEntries.length - 1 ? previewPrevTransStyle : previewTransStyle"
+              >
+                <span class="preview-line-inner">{{ entry.translation }}</span>
+              </span>
+            </article>
           </div>
           <aside class="stage-rail" aria-hidden="true">
             <span>✕</span>
@@ -79,6 +98,15 @@
       <article class="panel-card">
         <div class="panel-kicker">WINDOW</div>
         <h2>{{ t('style.window') }}</h2>
+        <label class="field">
+          <span>{{ t('style.recentLines') }}</span>
+          <select v-model.number="style.line_count" @change="save()">
+            <option :value="1">1</option>
+            <option :value="2">2</option>
+            <option :value="3">3</option>
+            <option :value="4">4</option>
+          </select>
+        </label>
         <div class="toggle-row">
           <span>显示上一句</span>
           <input v-model="style.show_prev" type="checkbox" @change="save()" />
@@ -86,6 +114,10 @@
         <div class="toggle-row">
           <span>显示译文</span>
           <input v-model="style.show_translation" type="checkbox" @change="save()" />
+        </div>
+        <div class="toggle-row">
+          <span>{{ t('style.wrapLongCaption') }}</span>
+          <input v-model="style.line_break" type="checkbox" @change="save()" />
         </div>
       </article>
     </section>
@@ -143,8 +175,45 @@ const previewTransStyle = computed(() => ({
   fontFamily: style.value.font_family,
   fontSize: `${style.value.font_size * 0.75}rem`,
   color: style.value.trans_color,
-  display: style.value.show_translation ? 'block' : 'none',
 }))
+
+const previewPrevTransStyle = computed(() => ({
+  ...previewTransStyle.value,
+  opacity: style.value.show_prev ? style.value.prev_opacity : 0,
+}))
+
+const previewEntries = computed(() => {
+  const samples = [
+    {
+      id: 1,
+      text: '上一句会在这里做轻微淡出',
+      translation: 'Older lines fade but stay readable.',
+    },
+    {
+      id: 2,
+      text: '这就是新的浮动字幕窗样式',
+      translation: 'A draggable caption overlay appears like this.',
+    },
+    {
+      id: 3,
+      text: '长句在关闭换行后会优先保留右侧最新内容',
+      translation: 'Newest words stay visible when wrapping is off.',
+    },
+    {
+      id: 4,
+      text: '最近几条字幕会直接顺着时间堆叠显示',
+      translation: 'Recent caption lines stack in time order.',
+    },
+  ]
+  const requested = Number.isFinite(style.value.line_count)
+    ? Math.round(style.value.line_count)
+    : 2
+  const visibleCount = style.value.show_prev
+    ? Math.min(4, Math.max(1, requested))
+    : 1
+
+  return samples.slice(-visibleCount)
+})
 
 function hexToRgb(hex: string) {
   const r = Number.parseInt(hex.slice(1, 3), 16)
@@ -251,18 +320,45 @@ function hexToRgb(hex: string) {
   letter-spacing: 0.08em;
 }
 
-.preview-prev,
-.preview-main,
-.preview-trans {
+.preview-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: center;
+}
+
+.preview-entry + .preview-entry {
+  margin-top: 8px;
+}
+
+.preview-line {
   display: block;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
-.preview-prev {
-  margin-bottom: 2px;
+.preview-line-translation {
+  line-height: 1.4;
 }
 
-.preview-trans {
-  margin-top: 2px;
+.preview-line-nowrap {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  direction: rtl;
+  text-align: left;
+}
+
+.preview-line-inner {
+  display: inline;
+}
+
+.preview-line-nowrap > .preview-line-inner {
+  display: inline-block;
+  max-width: 100%;
+  direction: ltr;
 }
 
 .studio-grid {
@@ -283,6 +379,28 @@ function hexToRgb(hex: string) {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.field span {
+  color: var(--ink-soft);
+  font-size: var(--text-sm);
+}
+
+.field select {
+  min-height: var(--input-h-md);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--ink);
+  padding: 0 var(--input-px);
+  font-size: var(--text-md);
+  font-family: inherit;
 }
 
 .ctrl-label {

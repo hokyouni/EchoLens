@@ -28,6 +28,8 @@ export interface CaptionStyle {
   padding_h: number
   padding_v: number
   position: CaptionPosition
+  line_count: number
+  line_break: boolean
   show_prev: boolean
   show_translation: boolean
 }
@@ -86,6 +88,8 @@ export const DEFAULT_CAPTION_STYLE: CaptionStyle = {
   padding_h: 20,
   padding_v: 8,
   position: { type: 'floating', x: 0, y: 0 },
+  line_count: 2,
+  line_break: true,
   show_prev: true,
   show_translation: true,
 }

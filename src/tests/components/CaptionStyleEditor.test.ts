@@ -26,6 +26,17 @@ test('changing a style control updates config', async () => {
   expect(store.config.caption_style.font_size).toBe(2.6)
 })
 
+test('window presentation controls update recent line count and wrapping', async () => {
+  const store = useConfigStore()
+  const wrapper = mount(CaptionStyleEditor)
+
+  await wrapper.find('select').setValue('4')
+  await wrapper.findAll('input[type="checkbox"]')[2].setValue(false)
+
+  expect(store.config.caption_style.line_count).toBe(4)
+  expect(store.config.caption_style.line_break).toBe(false)
+})
+
 test('shows GPU warning when blur > 0', () => {
   const store = useConfigStore()
   store.config.caption_style.blur_radius = 8

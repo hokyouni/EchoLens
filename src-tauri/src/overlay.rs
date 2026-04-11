@@ -252,9 +252,14 @@ pub fn overlay_sync_bounds(
 ) -> Result<OverlaySnapshot, String> {
     let scale = caption_scale_factor(&app);
     let rail_bounds = derive_caption_rail_bounds(&bounds, scale);
-    let snapshot = update_state(state.inner(), |overlay| overlay.sync_bounds(bounds, rail_bounds))?;
+    let snapshot = update_state(state.inner(), |overlay| {
+        overlay.sync_bounds(bounds, rail_bounds)
+    })?;
     let warning = if snapshot.visible && snapshot.click_through {
-        sync_caption_rail_bounds_best_effort(&app, &snapshot.caption_rail_bounds.clone().unwrap_or_default())
+        sync_caption_rail_bounds_best_effort(
+            &app,
+            &snapshot.caption_rail_bounds.clone().unwrap_or_default(),
+        )
     } else {
         None
     };
@@ -362,9 +367,9 @@ fn apply_always_on_top(app: &AppHandle, enabled: bool) -> Result<Option<String>,
     apply_window_always_on_top(&caption, enabled, &warnings)?;
     if let Some(rail) = maybe_caption_rail_window(app) {
         if let Err(error) = apply_window_always_on_top(&rail, enabled, &warnings) {
-            warnings
-                .borrow_mut()
-                .push(format!("Failed to update always-on-top for caption rail: {error}"));
+            warnings.borrow_mut().push(format!(
+                "Failed to update always-on-top for caption rail: {error}"
+            ));
         }
     }
 
@@ -447,7 +452,9 @@ fn sync_overlay_runtime(
     }
     if snapshot.visible {
         if let Err(error) = reconcile_caption_window_geometry(app) {
-            warnings.push(format!("Failed to reconcile caption window geometry: {error}"));
+            warnings.push(format!(
+                "Failed to reconcile caption window geometry: {error}"
+            ));
         }
     }
     sync_overlay_visibility(app, snapshot, &mut warnings)?;
@@ -520,7 +527,10 @@ fn clamp_caption_bounds_to_work_area(
     }
 }
 
-fn clamp_caption_bounds_to_monitor(bounds: &OverlayBounds, monitor: &tauri::window::Monitor) -> OverlayBounds {
+fn clamp_caption_bounds_to_monitor(
+    bounds: &OverlayBounds,
+    monitor: &tauri::window::Monitor,
+) -> OverlayBounds {
     clamp_caption_bounds_to_work_area(bounds, monitor.work_area())
 }
 
@@ -532,13 +542,17 @@ fn apply_caption_bounds(
     if current.width != next.width || current.height != next.height {
         caption
             .set_size(PhysicalSize::new(next.width, next.height))
-            .map_err(|error| format!("Failed to resize caption window into monitor bounds: {error}"))?;
+            .map_err(|error| {
+                format!("Failed to resize caption window into monitor bounds: {error}")
+            })?;
     }
 
     if current.x != next.x || current.y != next.y {
         caption
             .set_position(PhysicalPosition::new(next.x, next.y))
-            .map_err(|error| format!("Failed to reposition caption window into monitor bounds: {error}"))?;
+            .map_err(|error| {
+                format!("Failed to reposition caption window into monitor bounds: {error}")
+            })?;
     }
 
     Ok(())
@@ -658,11 +672,10 @@ fn sync_overlay_visibility(
 
     if let Some(rail) = maybe_caption_rail_window(app) {
         if snapshot.click_through {
-            if let Some(bounds) = snapshot.caption_rail_bounds.as_ref() {
-                if let Err(error) = sync_caption_rail_bounds(app, bounds) {
-                    warnings.push(error);
-                }
-            } else if let Err(error) = sync_caption_rail_to_caption_window(app) {
+            // Always read the live caption window position instead of using the
+            // potentially-stale snapshot bounds (which may lag behind auto height
+            // adjustments driven by ResizeObserver / content changes).
+            if let Err(error) = sync_caption_rail_to_caption_window(app) {
                 warnings.push(error);
             }
 
@@ -697,6 +710,85 @@ fn now_millis() -> u64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as u64
+}
+
+/// Registers an NSWorkspace `activeSpaceDidChange` observer that re-raises the
+/// caption window whenever the user switches Spaces (including switching to and
+/// from a dedicated full-screen app Space).
+///
+/// macOS Spaces does not automatically update the z-order of windows that join
+/// all Spaces after a space transition — calling `orderFrontRegardless` in the
+/// notification handler ensures the overlay stays on top.
+pub fn start_space_change_watcher(app: AppHandle, state: OverlayState) {
+    #[cfg(target_os = "macos")]
+    {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static STARTED: AtomicBool = AtomicBool::new(false);
+        if STARTED.swap(true, Ordering::SeqCst) {
+            return;
+        }
+
+        // All AppKit/NSWorkspace calls must happen on the main thread.
+        let _ = app.clone().run_on_main_thread(move || {
+            use block2::RcBlock;
+            use objc2::msg_send;
+            use objc2::runtime::AnyObject;
+            use objc2_app_kit::{NSWorkspace, NSWorkspaceActiveSpaceDidChangeNotification};
+            use objc2_foundation::NSNotification;
+            use std::ptr::NonNull;
+
+            let app_for_block = app.clone();
+            let state_for_block = state.clone();
+
+            let block = RcBlock::new(move |_: NonNull<NSNotification>| {
+                // This closure is called on the main thread by NSWorkspace.
+                let active = state_for_block
+                    .lock()
+                    .ok()
+                    .map(|s| s.always_on_top && s.visible)
+                    .unwrap_or(false);
+
+                if !active {
+                    return;
+                }
+
+                // Re-raise both windows. We are on the main thread so we call
+                // AppKit APIs directly without going through run_on_main_thread.
+                for label in ["caption", "caption-rail"] {
+                    if let Some(win) = app_for_block.get_webview_window(label) {
+                        if let Ok(ns_win_ptr) = win.ns_window() {
+                            let ns_win = ns_win_ptr as *mut AnyObject;
+                            if !ns_win.is_null() {
+                                unsafe {
+                                    let _: () = msg_send![ns_win, orderFrontRegardless];
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            unsafe {
+                let workspace = NSWorkspace::sharedWorkspace();
+                let nc = workspace.notificationCenter();
+                let observer = nc.addObserverForName_object_queue_usingBlock(
+                    Some(NSWorkspaceActiveSpaceDidChangeNotification),
+                    None,
+                    None,
+                    &block,
+                );
+                // Leak the observer token — the observation must stay active for
+                // the entire app lifetime.
+                std::mem::forget(observer);
+                // nc, workspace, and block are dropped here; the notification
+                // center has retained its own copy of the block, so it lives on.
+            }
+        });
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (app, state);
+    }
 }
 
 #[cfg(test)]

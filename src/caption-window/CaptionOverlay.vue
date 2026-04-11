@@ -9,15 +9,12 @@ import { useCaptionStore } from '../stores/caption'
 import { useConfigStore } from '../stores/config'
 import { useEngineStore } from '../stores/engine'
 import { useOverlayStore } from '../stores/overlay'
-import { buildCaptionDisplay, estimateCaptionUnitsPerLine } from './textLayout'
+import type { CaptionItem } from '../types'
 
 const FRAME_MIN_HEIGHT_CSS = 124
-const FRAME_MAX_HEIGHT_CSS = 240
+const FRAME_MAX_HEIGHT_CSS = 480
 const RAIL_GUTTER_WIDTH = 44
 const railGutterWidth = `${RAIL_GUTTER_WIDTH}px`
-const PREVIOUS_MAX_LINES = 1
-const CURRENT_MAX_LINES = 2
-const TRANSLATION_MAX_LINES = 1
 const RESIZE_HANDLE_WIDTH = 16
 
 const { t } = useI18n()
@@ -35,58 +32,24 @@ let unmounted = false
 let heightSyncInFlight = false
 let isUserResizing = false
 let resizeEndTimer: ReturnType<typeof setTimeout> | null = null
-const windowWidth = ref(720)
 
-const currentCaption = computed(() => captionStore.current)
-const previousCaption = computed(() => captionStore.previous)
 const captionStyle = computed(() => configStore.config.caption_style)
 const clickThroughEnabled = computed(() => overlayStore.state.click_through)
-const showPreviousCaption = computed(() => captionStyle.value.show_prev && previousCaption.value)
-const availableTextWidth = computed(() => {
-  const horizontalPadding = (captionStyle.value.padding_h ?? 20) * 2
-  const available = windowWidth.value - RAIL_GUTTER_WIDTH - horizontalPadding - RESIZE_HANDLE_WIDTH * 2 - 16
-  return Math.max(240, available)
+const visibleLineCount = computed(() => {
+  const requested = Number.isFinite(captionStyle.value.line_count)
+    ? Math.round(captionStyle.value.line_count)
+    : 2
+  const clamped = Math.min(4, Math.max(1, requested))
+  return captionStyle.value.show_prev ? clamped : 1
 })
-const mainLineUnits = computed(() =>
-  estimateCaptionUnitsPerLine(availableTextWidth.value, captionStyle.value.font_size ?? 2),
-)
-const translationLineUnits = computed(() =>
-  Math.max(mainLineUnits.value + 6, Math.floor(mainLineUnits.value / 0.76)),
-)
-const previousDisplayText = computed(() =>
-  previousCaption.value
-    ? buildCaptionDisplay(previousCaption.value.text, {
-        maxUnits: mainLineUnits.value,
-        maxLines: PREVIOUS_MAX_LINES,
-      })
-    : '',
-)
-const previousDisplayTranslation = computed(() =>
-  previousCaption.value && shouldShowTranslation(previousCaption.value.translation)
-    ? buildCaptionDisplay(previousCaption.value.translation, {
-        maxUnits: translationLineUnits.value,
-        maxLines: 1,
-      })
-    : '',
-)
-const currentDisplayText = computed(() =>
-  currentCaption.value
-    ? buildCaptionDisplay(currentCaption.value.text, {
-        maxUnits: mainLineUnits.value,
-        maxLines: CURRENT_MAX_LINES,
-      })
-    : '',
-)
-const currentDisplayTranslation = computed(() =>
-  currentCaption.value && shouldShowTranslation(currentCaption.value.translation)
-    ? buildCaptionDisplay(currentCaption.value.translation, {
-        maxUnits: translationLineUnits.value,
-        maxLines: TRANSLATION_MAX_LINES,
-      })
-    : '',
+const wrapLongLines = computed(() => captionStyle.value.line_break !== false)
+const displayEntries = computed(() =>
+  captionStore.log
+    .filter((entry) => Boolean(entry.text || entry.translation))
+    .slice(-visibleLineCount.value),
 )
 const placeholderText = computed(() => {
-  if (currentCaption.value || showPreviousCaption.value) {
+  if (displayEntries.value.length > 0) {
     return ''
   }
 
@@ -105,11 +68,13 @@ function shouldShowTranslation(translation: string) {
   return captionStyle.value.show_translation && Boolean(translation)
 }
 
+function entryKey(entry: CaptionItem) {
+  return entry.sentence_id
+}
+
 async function syncBounds() {
   const position = await windowHandle.outerPosition()
   const size = await windowHandle.outerSize()
-  const dpr = window.devicePixelRatio || 1
-  windowWidth.value = size.width / dpr
 
   await overlayStore.syncBounds({
     x: position.x,
@@ -225,7 +190,7 @@ onMounted(async () => {
   const movedRegistration = registerUnlistener(windowHandle.onMoved(syncBounds))
   const resizedRegistration = registerUnlistener(
     windowHandle.onResized(async () => {
-      // Always sync bounds so windowWidth stays current.
+      // Always sync bounds so the Rust-side overlay state stays current.
       await syncBounds()
       // If a user-initiated resize is in progress, extend the debounce and keep
       // isUserResizing = true so syncWindowHeight is suppressed mid-drag.
@@ -266,14 +231,9 @@ onMounted(async () => {
 
 watch(
   [
-    currentCaption,
-    previousCaption,
+    displayEntries,
     placeholderText,
     captionStyle,
-    currentDisplayText,
-    currentDisplayTranslation,
-    previousDisplayText,
-    previousDisplayTranslation,
   ],
   async () => {
     await nextTick()
@@ -303,24 +263,28 @@ onUnmounted(() => {
         @mousedown.capture="startWindowDrag"
       >
         <div ref="stackRef" class="caption-stack">
-          <div v-if="showPreviousCaption" class="caption-previous">
-            <span class="caption-text">{{ previousDisplayText }}</span>
-            <span
-              v-if="previousDisplayTranslation"
-              class="caption-translation"
+          <template v-if="displayEntries.length > 0">
+            <article
+              v-for="(entry, index) in displayEntries"
+              :key="entryKey(entry)"
+              class="caption-entry"
+              :class="{ 'caption-entry-history': index < displayEntries.length - 1 }"
             >
-              {{ previousDisplayTranslation }}
-            </span>
-          </div>
-          <div v-if="currentCaption" class="caption-current">
-            <span class="caption-text">{{ currentDisplayText }}</span>
-            <span
-              v-if="currentDisplayTranslation"
-              class="caption-translation"
-            >
-              {{ currentDisplayTranslation }}
-            </span>
-          </div>
+              <span
+                class="caption-line caption-line-text"
+                :class="{ 'caption-line-nowrap': !wrapLongLines }"
+              >
+                <span class="caption-line-inner">{{ entry.text }}</span>
+              </span>
+              <span
+                v-if="shouldShowTranslation(entry.translation)"
+                class="caption-line caption-line-translation"
+                :class="{ 'caption-line-nowrap': !wrapLongLines }"
+              >
+                <span class="caption-line-inner">{{ entry.translation }}</span>
+              </span>
+            </article>
+          </template>
           <div v-else-if="placeholderText" class="caption-empty">
             {{ placeholderText }}
           </div>
@@ -392,6 +356,7 @@ onUnmounted(() => {
   overflow: hidden;
   background: transparent;
   user-select: none;
+  -webkit-user-select: none;
 }
 
 .caption-shell {
@@ -435,7 +400,7 @@ onUnmounted(() => {
 .caption-stack {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   width: 100%;
   margin: 0 auto;
   overflow: hidden;
@@ -482,16 +447,18 @@ onUnmounted(() => {
   color: var(--cap-trans-color, #6A9BCC);
 }
 
-.caption-previous {
-  opacity: var(--cap-prev-opacity, 0.35);
-}
-
-.caption-current,
-.caption-previous,
+.caption-entry,
 .caption-empty {
   width: 100%;
-  text-align: center;
   overflow: hidden;
+}
+
+.caption-entry {
+  text-align: center;
+}
+
+.caption-entry-history {
+  opacity: var(--cap-prev-opacity, 0.35);
 }
 
 .caption-empty {
@@ -506,8 +473,9 @@ onUnmounted(() => {
   line-height: 1.4;
 }
 
-.caption-text {
+.caption-line {
   display: block;
+  width: 100%;
   font-family: var(--cap-font-family, system-ui);
   font-size: var(--cap-font-size, 1rem);
   font-weight: var(--cap-font-weight, 500);
@@ -517,7 +485,7 @@ onUnmounted(() => {
   white-space: pre-wrap;
 }
 
-.caption-translation {
+.caption-line-translation {
   display: block;
   margin-top: 4px;
   font-family: var(--cap-font-family, system-ui);
@@ -529,8 +497,27 @@ onUnmounted(() => {
   white-space: pre-wrap;
 }
 
-.caption-previous .caption-text,
-.caption-previous .caption-translation {
+.caption-line-nowrap {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  direction: rtl;
+  text-align: left;
+}
+
+.caption-line-inner {
+  display: inline;
+}
+
+.caption-line-nowrap > .caption-line-inner {
+  display: inline-block;
+  max-width: 100%;
+  direction: ltr;
+}
+
+.caption-entry-history .caption-line-text,
+.caption-entry-history .caption-line-translation {
   font-size: calc(var(--cap-font-size, 1rem) * 0.76);
 }
 

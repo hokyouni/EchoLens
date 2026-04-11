@@ -19,10 +19,16 @@ use tokio::sync::Mutex;
 
 pub fn run() {
     tracing_subscriber::fmt::init();
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_fs::init());
+    #[cfg(target_os = "macos")]
+    let builder = builder.plugin(tauri_nspanel::init());
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder;
+
+    builder
         .on_window_event(|window, event| {
             if window.label() != "caption" {
                 return;
@@ -39,7 +45,13 @@ pub fn run() {
             let engine_manager = Arc::new(Mutex::new(engine::manager::EngineManager::new()));
             let overlay_state = Arc::new(StdMutex::new(overlay::OverlayRuntimeState::default()));
             app.manage(engine_manager);
-            app.manage(overlay_state);
+            app.manage(overlay_state.clone());
+            #[cfg(target_os = "macos")]
+            window::configure_overlay_panels(app.handle()).map_err(std::io::Error::other)?;
+            // Register NSWorkspace activeSpaceDidChange observer so the overlay
+            // window is re-raised whenever the user switches Spaces (including
+            // switching to or from a dedicated full-screen app Space).
+            overlay::start_space_change_watcher(app.handle().clone(), overlay_state);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

@@ -27,6 +27,14 @@ fn compute_rms(samples: &[u8]) -> f32 {
     (sum / count as f64).sqrt() as f32 / 32768.0 // Normalize to 0.0-1.0
 }
 
+fn next_retry_count(current_retry: u32, started: bool) -> u32 {
+    if started {
+        1
+    } else {
+        current_retry + 1
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EngineStatus {
@@ -247,17 +255,20 @@ async fn run_engine(
             Ok(()) => break,
             Err(_) if token.is_cancelled() => break,
             Err(error) => {
-                retry += 1;
+                retry = next_retry_count(retry, error.started);
 
                 if retry > 5 {
-                    let error_msg = format!("Failed after 5 retries: {error}");
+                    let error_msg = format!("Failed after 5 retries: {}", error.message);
                     emit_debug(&app, "error", &format!("Engine error: {}", error_msg));
                     let _ = app.emit("engine:error", error_msg);
                     break;
                 }
 
                 let delay = delays.get(retry as usize - 1).copied().unwrap_or(16);
-                tracing::warn!("Gummy reconnect attempt {retry}/5 in {delay}s: {error}");
+                tracing::warn!(
+                    "Gummy reconnect attempt {retry}/5 in {delay}s: {}",
+                    error.message
+                );
                 emit_debug(&app, "warn", &format!("Reconnecting ({}/5)...", retry));
                 let _ = app.emit("engine:error", format!("Reconnecting ({retry}/5)..."));
                 tokio::select! {
@@ -335,5 +346,12 @@ mod tests {
         assert_eq!(guard.status, EngineStatus::Stopped);
         assert!(guard.cancel.is_none());
         assert!(guard.task_handle.is_none());
+    }
+
+    #[test]
+    fn retry_budget_resets_after_a_started_session_disconnect() {
+        assert_eq!(next_retry_count(0, false), 1);
+        assert_eq!(next_retry_count(3, false), 4);
+        assert_eq!(next_retry_count(4, true), 1);
     }
 }

@@ -7,6 +7,7 @@ import { beforeEach, expect, test, vi, type Mock } from 'vitest'
 import CaptionOverlay from '../../caption-window/CaptionOverlay.vue'
 import { focusControlWindow } from '../../shared/captionWindow'
 import { useCaptionStore } from '../../stores/caption'
+import { useConfigStore } from '../../stores/config'
 import { useEngineStore } from '../../stores/engine'
 import { useOverlayStore } from '../../stores/overlay'
 
@@ -48,9 +49,56 @@ test('shows previous caption text', () => {
   })
 
   const wrapper = mount(CaptionOverlay)
+  const entries = wrapper.findAll('.caption-entry')
 
-  expect(wrapper.find('.caption-previous').text()).toContain('First sentence')
-  expect(wrapper.find('.caption-current').text()).toContain('Second sentence')
+  expect(entries).toHaveLength(2)
+  expect(entries[0].text()).toContain('First sentence')
+  expect(entries[0].classes()).toContain('caption-entry-history')
+  expect(entries[1].text()).toContain('Second sentence')
+  expect(entries[1].classes()).not.toContain('caption-entry-history')
+})
+
+test('shows only the most recent configured caption entries', () => {
+  const configStore = useConfigStore()
+  configStore.config.caption_style.line_count = 3
+  const store = useCaptionStore()
+
+  for (let sentenceId = 1; sentenceId <= 4; sentenceId += 1) {
+    store.updateFromEvent({
+      sentence_id: sentenceId,
+      text: `Sentence ${sentenceId}`,
+      translation: '',
+      begin_time: 0,
+      end_time: 0,
+      sentence_end: sentenceId < 4,
+    })
+  }
+
+  const wrapper = mount(CaptionOverlay)
+  const entries = wrapper.findAll('.caption-entry')
+
+  expect(entries).toHaveLength(3)
+  expect(wrapper.text()).not.toContain('Sentence 1')
+  expect(entries[0].text()).toContain('Sentence 2')
+  expect(entries[2].text()).toContain('Sentence 4')
+})
+
+test('uses no-wrap caption lines when line break is disabled', () => {
+  const configStore = useConfigStore()
+  configStore.config.caption_style.line_break = false
+  const store = useCaptionStore()
+  store.updateFromEvent({
+    sentence_id: 1,
+    text: 'A very long sentence that should stay on one line',
+    translation: '一行展示',
+    begin_time: 0,
+    end_time: 0,
+    sentence_end: false,
+  })
+
+  const wrapper = mount(CaptionOverlay)
+
+  expect(wrapper.find('.caption-line-nowrap').exists()).toBe(true)
 })
 
 test('shows a waiting placeholder while the engine is running without captions', () => {

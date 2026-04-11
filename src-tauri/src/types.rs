@@ -40,6 +40,8 @@ pub struct CaptionStyle {
     pub padding_h: u8,
     pub padding_v: u8,
     pub position: CaptionPosition,
+    pub line_count: u8,
+    pub line_break: bool,
     pub show_prev: bool,
     pub show_translation: bool,
 }
@@ -81,6 +83,8 @@ impl Default for CaptionStyle {
             padding_h: 20,
             padding_v: 8,
             position: CaptionPosition::Floating { x: 0, y: 0 },
+            line_count: 2,
+            line_break: true,
             show_prev: true,
             show_translation: true,
         }
@@ -207,6 +211,8 @@ mod tests {
                 "padding_h":24,
                 "padding_v":10,
                 "position":{"type":"floating","x":100,"y":200},
+                "line_count":3,
+                "line_break":false,
                 "show_prev":false,
                 "show_translation":true
             },
@@ -239,6 +245,8 @@ mod tests {
                     padding_h: 24,
                     padding_v: 10,
                     position: CaptionPosition::Floating { x: 100, y: 200 },
+                    line_count: 3,
+                    line_break: false,
                     show_prev: false,
                     show_translation: true,
                 },

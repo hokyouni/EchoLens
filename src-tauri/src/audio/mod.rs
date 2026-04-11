@@ -37,7 +37,8 @@ pub async fn start_capture(
                     Ok(vad) => vad,
                     Err(error) => {
                         tracing::error!("Failed to initialize VAD filter: {error}");
-                        let _ = init_tx.send(Err(format!("Failed to initialize VAD filter: {error}")));
+                        let _ =
+                            init_tx.send(Err(format!("Failed to initialize VAD filter: {error}")));
                         return;
                     }
                 };
