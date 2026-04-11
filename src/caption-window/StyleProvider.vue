@@ -8,7 +8,7 @@ import { onMounted, onUnmounted, watchEffect } from 'vue'
 import { listen, UnlistenFn } from '@tauri-apps/api/event'
 
 import { useConfigStore } from '../stores/config'
-import { DEFAULT_CAPTION_STYLE } from '../types'
+import { DEFAULT_CAPTION_STYLE, type CaptionStyle } from '../types'
 
 const configStore = useConfigStore()
 let unlistenStyleUpdate: UnlistenFn | undefined
@@ -67,8 +67,11 @@ function applyStyle() {
 }
 
 async function initStyleListener() {
-  unlistenStyleUpdate = await listen('style:update', async () => {
-    await configStore.load()
+  unlistenStyleUpdate = await listen<Partial<CaptionStyle>>('style:update', (event) => {
+    configStore.config.caption_style = {
+      ...configStore.config.caption_style,
+      ...event.payload,
+    }
   })
 }
 

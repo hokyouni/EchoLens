@@ -49,21 +49,47 @@
         <div class="panel-kicker">TEXT</div>
         <h2>{{ t('style.text') }}</h2>
         <div class="ctrl-row">
-          <span class="ctrl-label">字号</span>
-          <input v-model.number="style.font_size" type="range" min="1.0" max="4.0" step="0.1" @input="save()" />
+          <span class="ctrl-label">{{ t('style.fontSize') }}</span>
+          <input
+            :value="style.font_size"
+            type="range"
+            min="1.0"
+            max="4.0"
+            step="0.1"
+            @input="onRangeInput('font_size', $event)"
+            @change="persistStyle"
+          />
           <span class="ctrl-value">{{ style.font_size.toFixed(1) }}rem</span>
         </div>
         <div class="ctrl-row">
-          <span class="ctrl-label">原文颜色</span>
-          <input v-model="style.text_color" type="color" @input="save()" />
+          <span class="ctrl-label">{{ t('style.sourceColor') }}</span>
+          <input
+            :value="style.text_color"
+            type="color"
+            @input="onColorInput('text_color', $event)"
+            @change="persistStyle"
+          />
         </div>
         <div class="ctrl-row">
-          <span class="ctrl-label">译文颜色</span>
-          <input v-model="style.trans_color" type="color" @input="save()" />
+          <span class="ctrl-label">{{ t('style.translationColor') }}</span>
+          <input
+            :value="style.trans_color"
+            type="color"
+            @input="onColorInput('trans_color', $event)"
+            @change="persistStyle"
+          />
         </div>
         <div class="ctrl-row">
-          <span class="ctrl-label">上一句淡化</span>
-          <input v-model.number="style.prev_opacity" type="range" min="0" max="0.8" step="0.05" @input="save()" />
+          <span class="ctrl-label">{{ t('style.previousFade') }}</span>
+          <input
+            :value="style.prev_opacity"
+            type="range"
+            min="0"
+            max="0.8"
+            step="0.05"
+            @input="onRangeInput('prev_opacity', $event)"
+            @change="persistStyle"
+          />
           <span class="ctrl-value">{{ Math.round(style.prev_opacity * 100) }}%</span>
         </div>
       </article>
@@ -72,25 +98,52 @@
         <div class="panel-kicker">SURFACE</div>
         <h2>{{ t('style.bg') }}</h2>
         <div class="ctrl-row">
-          <span class="ctrl-label">背景颜色</span>
-          <input v-model="style.bg_color" type="color" @input="save()" />
+          <span class="ctrl-label">{{ t('style.surfaceColor') }}</span>
+          <input
+            :value="style.bg_color"
+            type="color"
+            @input="onColorInput('bg_color', $event)"
+            @change="persistStyle"
+          />
         </div>
         <div class="ctrl-row">
-          <span class="ctrl-label">不透明度</span>
-          <input v-model.number="style.bg_opacity" type="range" min="0" max="1" step="0.01" @input="save()" />
+          <span class="ctrl-label">{{ t('style.surfaceOpacity') }}</span>
+          <input
+            :value="style.bg_opacity"
+            type="range"
+            min="0"
+            max="1"
+            step="0.01"
+            @input="onRangeInput('bg_opacity', $event)"
+            @change="persistStyle"
+          />
           <span class="ctrl-value">{{ Math.round(style.bg_opacity * 100) }}%</span>
         </div>
         <div class="ctrl-row">
-          <span class="ctrl-label">模糊半径</span>
-          <input v-model.number="style.blur_radius" type="range" min="0" max="24" @input="save()" />
+          <span class="ctrl-label">{{ t('style.blurRadius') }}</span>
+          <input
+            :value="style.blur_radius"
+            type="range"
+            min="0"
+            max="24"
+            @input="onRangeInput('blur_radius', $event)"
+            @change="persistStyle"
+          />
           <span class="ctrl-value">{{ style.blur_radius }}px</span>
         </div>
         <div class="perf-note" :class="{ visible: style.blur_radius > 0 }">
-          模糊效果会增加 GPU 合成压力，低配设备建议保持为 0。
+          {{ t('style.blurWarning') }}
         </div>
         <div class="ctrl-row">
-          <span class="ctrl-label">圆角</span>
-          <input v-model.number="style.border_radius" type="range" min="0" max="32" @input="save()" />
+          <span class="ctrl-label">{{ t('style.borderRadius') }}</span>
+          <input
+            :value="style.border_radius"
+            type="range"
+            min="0"
+            max="32"
+            @input="onRangeInput('border_radius', $event)"
+            @change="persistStyle"
+          />
           <span class="ctrl-value">{{ style.border_radius }}px</span>
         </div>
       </article>
@@ -100,7 +153,10 @@
         <h2>{{ t('style.window') }}</h2>
         <label class="field">
           <span>{{ t('style.recentLines') }}</span>
-          <select v-model.number="style.line_count" @change="save()">
+          <select
+            :value="style.line_count"
+            @change="onLineCountChange"
+          >
             <option :value="1">1</option>
             <option :value="2">2</option>
             <option :value="3">3</option>
@@ -108,16 +164,28 @@
           </select>
         </label>
         <div class="toggle-row">
-          <span>显示上一句</span>
-          <input v-model="style.show_prev" type="checkbox" @change="save()" />
+          <span>{{ t('style.showPreviousLine') }}</span>
+          <input
+            :checked="style.show_prev"
+            type="checkbox"
+            @change="onToggleChange('show_prev', $event)"
+          />
         </div>
         <div class="toggle-row">
-          <span>显示译文</span>
-          <input v-model="style.show_translation" type="checkbox" @change="save()" />
+          <span>{{ t('style.showTranslation') }}</span>
+          <input
+            :checked="style.show_translation"
+            type="checkbox"
+            @change="onToggleChange('show_translation', $event)"
+          />
         </div>
         <div class="toggle-row">
           <span>{{ t('style.wrapLongCaption') }}</span>
-          <input v-model="style.line_break" type="checkbox" @change="save()" />
+          <input
+            :checked="style.line_break"
+            type="checkbox"
+            @change="onToggleChange('line_break', $event)"
+          />
         </div>
       </article>
     </section>
@@ -129,13 +197,50 @@ import { computed } from 'vue'
 
 import { useI18n } from '../../i18n'
 import { useConfigStore } from '../../stores/config'
+import type { CaptionStyle } from '../../types'
 
 const configStore = useConfigStore()
 const { t } = useI18n()
 const style = computed(() => configStore.config.caption_style)
 
-function save() {
+type NumericStyleKey =
+  | 'font_size'
+  | 'prev_opacity'
+  | 'bg_opacity'
+  | 'blur_radius'
+  | 'border_radius'
+
+type ColorStyleKey = 'text_color' | 'trans_color' | 'bg_color'
+type ToggleStyleKey = 'show_prev' | 'show_translation' | 'line_break'
+
+function previewStyle(stylePatch: Partial<CaptionStyle>) {
+  return configStore.updateCaptionStyle(stylePatch)
+}
+
+function persistStyle() {
   return configStore.save()
+}
+
+function onRangeInput(key: NumericStyleKey, event: Event) {
+  const input = event.target as HTMLInputElement
+  return previewStyle({ [key]: Number(input.value) } as Partial<CaptionStyle>)
+}
+
+function onColorInput(key: ColorStyleKey, event: Event) {
+  const input = event.target as HTMLInputElement
+  return previewStyle({ [key]: input.value } as Partial<CaptionStyle>)
+}
+
+async function onLineCountChange(event: Event) {
+  const select = event.target as HTMLSelectElement
+  await previewStyle({ line_count: Number(select.value) })
+  await persistStyle()
+}
+
+async function onToggleChange(key: ToggleStyleKey, event: Event) {
+  const input = event.target as HTMLInputElement
+  await previewStyle({ [key]: input.checked } as Partial<CaptionStyle>)
+  await persistStyle()
 }
 
 const previewBoxStyle = computed(() => {
@@ -186,23 +291,23 @@ const previewEntries = computed(() => {
   const samples = [
     {
       id: 1,
-      text: '上一句会在这里做轻微淡出',
-      translation: 'Older lines fade but stay readable.',
+      text: t('style.sourcePreviewPrevious'),
+      translation: t('style.translationPreviewPrevious'),
     },
     {
       id: 2,
-      text: '这就是新的浮动字幕窗样式',
-      translation: 'A draggable caption overlay appears like this.',
+      text: t('style.sourcePreviewCurrent'),
+      translation: t('style.translationPreviewCurrent'),
     },
     {
       id: 3,
-      text: '长句在关闭换行后会优先保留右侧最新内容',
-      translation: 'Newest words stay visible when wrapping is off.',
+      text: t('style.sourcePreviewWrapOff'),
+      translation: t('style.translationPreviewWrapOff'),
     },
     {
       id: 4,
-      text: '最近几条字幕会直接顺着时间堆叠显示',
-      translation: 'Recent caption lines stack in time order.',
+      text: t('style.sourcePreviewRecentLines'),
+      translation: t('style.translationPreviewRecentLines'),
     },
   ]
   const requested = Number.isFinite(style.value.line_count)
@@ -448,3 +553,4 @@ function hexToRgb(hex: string) {
   }
 }
 </style>
+

@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, test, vi, type Mock } from 'vitest'
 
+import { setLang } from '../../i18n'
 import CaptionOverlay from '../../caption-window/CaptionOverlay.vue'
 import { focusControlWindow } from '../../shared/captionWindow'
 import { useCaptionStore } from '../../stores/caption'
@@ -101,13 +102,24 @@ test('uses no-wrap caption lines when line break is disabled', () => {
   expect(wrapper.find('.caption-line-nowrap').exists()).toBe(true)
 })
 
+test('hides the integrated toolbar while click-through is enabled', () => {
+  const overlayStore = useOverlayStore()
+  overlayStore.state.click_through = true
+
+  const wrapper = mount(CaptionOverlay)
+
+  expect(wrapper.find('.caption-toolbar').classes()).toContain('toolbar-hidden')
+})
+
 test('shows a waiting placeholder while the engine is running without captions', () => {
+  setLang('en')
   const engineStore = useEngineStore()
   engineStore.status = 'running'
   const wrapper = mount(CaptionOverlay)
 
-  expect(wrapper.find('.caption-empty').text()).toContain('正在监听语音输入')
+  expect(wrapper.find('.caption-empty').text()).toContain('Listening for speech')
 })
+
 
 test('registers move and resize listeners so overlay bounds stay current', async () => {
   const { getCurrentWindow } = await import('@tauri-apps/api/window')

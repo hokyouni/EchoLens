@@ -36,7 +36,7 @@ pub fn run() {
 
             match event {
                 WindowEvent::Moved(_) | WindowEvent::Resized(_) => {
-                    let _ = overlay::reconcile_caption_window_geometry(&window.app_handle());
+                    let _ = overlay::reconcile_caption_window_position(&window.app_handle());
                 }
                 _ => {}
             }

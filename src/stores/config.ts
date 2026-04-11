@@ -64,7 +64,6 @@ export const useConfigStore = defineStore('config', () => {
 
   async function save() {
     await invoke('config_set', { config: config.value })
-    await emit('style:update', config.value.caption_style)
     await emit<CaptionPosition>('overlay:position-sync', config.value.caption_style.position)
   }
 

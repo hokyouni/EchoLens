@@ -186,14 +186,8 @@ pub fn overlay_show(
     state: State<'_, OverlayState>,
     reason: OverlayReason,
 ) -> Result<OverlaySnapshot, String> {
-    let snapshot = update_state(state.inner(), |overlay| overlay.show(reason))?;
-    let native_result = warning_as_result(sync_overlay_runtime(&app, &snapshot)?);
-    let snapshot = apply_runtime_effect(state.inner(), |_| {}, native_result)?;
-    Ok(emit_overlay_snapshot_best_effort(
-        &app,
-        state.inner(),
-        snapshot,
-    )?)
+    apply_overlay_transition(&app, state.inner(), |overlay| overlay.show(reason))
+
 }
 
 #[tauri::command]
@@ -202,14 +196,8 @@ pub fn overlay_hide(
     state: State<'_, OverlayState>,
     reason: OverlayReason,
 ) -> Result<OverlaySnapshot, String> {
-    let snapshot = update_state(state.inner(), |overlay| overlay.hide(reason))?;
-    let native_result = warning_as_result(sync_overlay_runtime(&app, &snapshot)?);
-    let snapshot = apply_runtime_effect(state.inner(), |_| {}, native_result)?;
-    Ok(emit_overlay_snapshot_best_effort(
-        &app,
-        state.inner(),
-        snapshot,
-    )?)
+    apply_overlay_transition(&app, state.inner(), |overlay| overlay.hide(reason))
+
 }
 
 #[tauri::command]
@@ -218,14 +206,8 @@ pub fn overlay_set_click_through(
     state: State<'_, OverlayState>,
     enabled: bool,
 ) -> Result<OverlaySnapshot, String> {
-    let snapshot = update_state(state.inner(), |overlay| overlay.set_click_through(enabled))?;
-    let native_result = warning_as_result(sync_overlay_runtime(&app, &snapshot)?);
-    let snapshot = apply_runtime_effect(state.inner(), |_| {}, native_result)?;
-    Ok(emit_overlay_snapshot_best_effort(
-        &app,
-        state.inner(),
-        snapshot,
-    )?)
+    apply_overlay_transition(&app, state.inner(), |overlay| overlay.set_click_through(enabled))
+
 }
 
 #[tauri::command]
@@ -234,14 +216,8 @@ pub fn overlay_set_always_on_top(
     state: State<'_, OverlayState>,
     enabled: bool,
 ) -> Result<OverlaySnapshot, String> {
-    let snapshot = update_state(state.inner(), |overlay| overlay.set_always_on_top(enabled))?;
-    let native_result = warning_as_result(sync_overlay_runtime(&app, &snapshot)?);
-    let snapshot = apply_runtime_effect(state.inner(), |_| {}, native_result)?;
-    Ok(emit_overlay_snapshot_best_effort(
-        &app,
-        state.inner(),
-        snapshot,
-    )?)
+    apply_overlay_transition(&app, state.inner(), |overlay| overlay.set_always_on_top(enabled))
+
 }
 
 #[tauri::command]
@@ -252,39 +228,19 @@ pub fn overlay_sync_bounds(
 ) -> Result<OverlaySnapshot, String> {
     let scale = caption_scale_factor(&app);
     let rail_bounds = derive_caption_rail_bounds(&bounds, scale);
-    let snapshot = update_state(state.inner(), |overlay| {
+    apply_overlay_transition(&app, state.inner(), |overlay| {
         overlay.sync_bounds(bounds, rail_bounds)
-    })?;
-    let warning = if snapshot.visible && snapshot.click_through {
-        sync_caption_rail_bounds_best_effort(
-            &app,
-            &snapshot.caption_rail_bounds.clone().unwrap_or_default(),
-        )
-    } else {
-        None
-    };
-    let snapshot = apply_runtime_effect(state.inner(), |_| {}, warning_as_result(warning))?;
-    Ok(emit_overlay_snapshot_best_effort(
-        &app,
-        state.inner(),
-        snapshot,
-    )?)
+    })
 }
 
 pub fn handle_engine_started(app: &AppHandle, state: &OverlayState) -> Result<(), String> {
-    let snapshot = update_state(state, OverlayRuntimeState::record_engine_started)?;
-    let native_result = warning_as_result(sync_overlay_runtime(app, &snapshot)?);
-    let snapshot = apply_runtime_effect(state, |_| {}, native_result)?;
-    let _ = emit_overlay_snapshot_best_effort(app, state, snapshot);
+    let _ = apply_overlay_transition(app, state, OverlayRuntimeState::record_engine_started)?;
 
     Ok(())
 }
 
 pub fn handle_engine_stopped(app: &AppHandle, state: &OverlayState) -> Result<(), String> {
-    let snapshot = update_state(state, OverlayRuntimeState::record_engine_stopped)?;
-    let native_result = warning_as_result(sync_overlay_runtime(app, &snapshot)?);
-    let snapshot = apply_runtime_effect(state, |_| {}, native_result)?;
-    let _ = emit_overlay_snapshot_best_effort(app, state, snapshot);
+    let _ = apply_overlay_transition(app, state, OverlayRuntimeState::record_engine_stopped)?;
     Ok(())
 }
 
@@ -296,6 +252,24 @@ pub fn report_engine_overlay_follow_up_error(app: &AppHandle, action: &str, erro
 
 fn format_engine_overlay_follow_up_error(action: &str, error: &str) -> String {
     format!("Overlay sync failed during engine {action}: {error}")
+}
+
+fn apply_overlay_transition(
+    app: &AppHandle,
+    state: &OverlayState,
+    update: impl FnOnce(&mut OverlayRuntimeState),
+) -> Result<OverlaySnapshot, String> {
+    let snapshot = {
+        let mut overlay = lock_overlay_state(state)?;
+        update(&mut overlay);
+        let mut snapshot = overlay.snapshot();
+        let native_result = warning_as_result(sync_overlay_runtime(app, &snapshot)?);
+        overlay.set_last_error(native_result.err());
+        snapshot = overlay.snapshot();
+        snapshot
+    };
+
+    emit_overlay_snapshot_best_effort(app, state, snapshot)
 }
 
 fn update_state(
@@ -504,15 +478,18 @@ fn clamp_caption_bounds_to_work_area(
 ) -> OverlayBounds {
     let max_width = work_area.size.width.max(1);
     let max_height = work_area.size.height.max(1);
-    let next_width = bounds.width.min(max_width);
-    let next_height = bounds.height.min(max_height);
+    let final_width = bounds.width.max(CAPTION_MIN_WIDTH.min(max_width)).min(max_width);
+    let final_height = bounds
+        .height
+        .max(CAPTION_MIN_HEIGHT.min(max_height))
+        .min(max_height);
 
     let work_x = i64::from(work_area.position.x);
     let work_y = i64::from(work_area.position.y);
     let work_width = i64::from(work_area.size.width);
     let work_height = i64::from(work_area.size.height);
-    let width = i64::from(next_width);
-    let height = i64::from(next_height);
+    let width = i64::from(final_width);
+    let height = i64::from(final_height);
 
     let max_x = (work_x + work_width - width).max(work_x);
     let max_y = (work_y + work_height - height).max(work_y);
@@ -522,10 +499,11 @@ fn clamp_caption_bounds_to_work_area(
     OverlayBounds {
         x: next_x,
         y: next_y,
-        width: next_width.max(CAPTION_MIN_WIDTH.min(max_width)),
-        height: next_height.max(CAPTION_MIN_HEIGHT.min(max_height)),
+        width: final_width,
+        height: final_height,
     }
 }
+
 
 fn clamp_caption_bounds_to_monitor(
     bounds: &OverlayBounds,
@@ -631,6 +609,44 @@ pub fn sync_caption_rail_to_caption_window(app: &AppHandle) -> Result<(), String
 
     let scale = caption_scale_factor(app);
     sync_caption_rail_bounds(app, &derive_caption_rail_bounds(&bounds, scale))
+}
+
+pub fn reconcile_caption_window_position(app: &AppHandle) -> Result<(), String> {
+    let caption = caption_window(app)?;
+    let position = caption
+        .outer_position()
+        .map_err(|error| format!("Failed to read caption position: {error}"))?;
+    let size = caption
+        .outer_size()
+        .map_err(|error| format!("Failed to read caption size: {error}"))?;
+
+    let current_bounds = OverlayBounds {
+        x: position.x,
+        y: position.y,
+        width: size.width,
+        height: size.height,
+    };
+
+    let next_bounds = if let Some(monitor) = resolve_caption_monitor(&caption, &position, &size)? {
+        clamp_caption_bounds_to_monitor(&current_bounds, &monitor)
+    } else {
+        current_bounds.clone()
+    };
+
+    if current_bounds.x != next_bounds.x || current_bounds.y != next_bounds.y {
+        caption
+            .set_position(PhysicalPosition::new(next_bounds.x, next_bounds.y))
+            .map_err(|error| {
+                format!("Failed to reposition caption window into monitor bounds: {error}")
+            })?;
+    }
+
+    if maybe_caption_rail_window(app).is_some() {
+        let scale = caption_scale_factor(app);
+        sync_caption_rail_bounds(app, &derive_caption_rail_bounds(&next_bounds, scale))?;
+    }
+
+    Ok(())
 }
 
 pub fn reconcile_caption_window_geometry(app: &AppHandle) -> Result<(), String> {
@@ -872,6 +888,34 @@ mod tests {
                 y: 730,
                 width: 720,
                 height: 240,
+            }
+        );
+    }
+
+    #[test]
+    fn clamp_caption_bounds_expands_minimum_size_without_leaving_monitor() {
+        let work_area = PhysicalRect {
+            position: PhysicalPosition::new(0, 25),
+            size: PhysicalSize::new(1512, 945),
+        };
+
+        let clamped = clamp_caption_bounds_to_work_area(
+            &OverlayBounds {
+                x: 1300,
+                y: 910,
+                width: 200,
+                height: 80,
+            },
+            &work_area,
+        );
+
+        assert_eq!(
+            clamped,
+            OverlayBounds {
+                x: 1092,
+                y: 846,
+                width: 420,
+                height: 124,
             }
         );
     }

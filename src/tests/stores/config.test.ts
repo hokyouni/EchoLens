@@ -2,6 +2,7 @@
 
 import { createPinia, setActivePinia } from 'pinia'
 import { invoke } from '@tauri-apps/api/core'
+import { emit } from '@tauri-apps/api/event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { useConfigStore } from '../../stores/config'
@@ -10,6 +11,27 @@ describe('useConfigStore — API key', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     vi.mocked(invoke).mockReset()
+    vi.mocked(emit).mockReset()
+  })
+
+  test('updateCaptionStyle updates local caption style and emits preview event without persisting', async () => {
+    const store = useConfigStore()
+
+    await store.updateCaptionStyle({ font_size: 2.4 })
+
+    expect(store.config.caption_style.font_size).toBe(2.4)
+    expect(emit).toHaveBeenCalledWith('style:update', expect.objectContaining({ font_size: 2.4 }))
+    expect(invoke).not.toHaveBeenCalledWith('config_set', expect.anything())
+  })
+
+  test('save persists config and emits overlay position sync', async () => {
+    const store = useConfigStore()
+    store.config.caption_style.position = { type: 'floating', x: 8, y: 12 }
+
+    await store.save()
+
+    expect(invoke).toHaveBeenCalledWith('config_set', { config: store.config })
+    expect(emit).toHaveBeenCalledWith('overlay:position-sync', { type: 'floating', x: 8, y: 12 })
   })
 
   test('setApiKey sets hasApiKey true when key_status confirms storage', async () => {

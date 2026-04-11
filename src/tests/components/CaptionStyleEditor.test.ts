@@ -1,13 +1,31 @@
 // @vitest-environment jsdom
 
+import { invoke } from '@tauri-apps/api/core'
+import { emit } from '@tauri-apps/api/event'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 
 import CaptionStyleEditor from '../../control-window/views/CaptionStyleEditor.vue'
+import { setLang } from '../../i18n'
 import { useConfigStore } from '../../stores/config'
 
-beforeEach(() => setActivePinia(createPinia()))
+beforeEach(() => {
+  setActivePinia(createPinia())
+  setLang('zh')
+  vi.mocked(invoke).mockClear()
+  vi.mocked(emit).mockClear()
+})
+
+test('renders the style editor labels from the active locale dictionary', () => {
+  setLang('en')
+  const wrapper = mount(CaptionStyleEditor)
+
+  expect(wrapper.text()).toContain('Caption Style')
+  expect(wrapper.text()).toContain('Font size')
+  expect(wrapper.text()).toContain('Show previous line')
+  expect(wrapper.text()).toContain('Blur increases GPU workload')
+})
 
 test('renders the style editor without preset chips', () => {
   const wrapper = mount(CaptionStyleEditor)
@@ -15,6 +33,21 @@ test('renders the style editor without preset chips', () => {
   expect(wrapper.text()).toContain('字幕样式')
   expect(wrapper.findAll('[data-preset]')).toHaveLength(0)
   expect(wrapper.find('.stage-app').exists()).toBe(false)
+})
+
+test('slider input updates preview without persisting config immediately', async () => {
+  const wrapper = mount(CaptionStyleEditor)
+  const slider = wrapper.find('input[type="range"]')
+
+  await slider.setValue(2.6)
+  vi.mocked(invoke).mockClear()
+  vi.mocked(emit).mockClear()
+
+  ;(slider.element as HTMLInputElement).value = '2.7'
+  await slider.trigger('input')
+
+  expect(emit).toHaveBeenCalledWith('style:update', expect.objectContaining({ font_size: 2.7 }))
+  expect(invoke).not.toHaveBeenCalledWith('config_set', expect.anything())
 })
 
 test('changing a style control updates config', async () => {
