@@ -272,15 +272,6 @@ fn apply_overlay_transition(
     emit_overlay_snapshot_best_effort(app, state, snapshot)
 }
 
-fn update_state(
-    state: &OverlayState,
-    update: impl FnOnce(&mut OverlayRuntimeState),
-) -> Result<OverlaySnapshot, String> {
-    let mut overlay = lock_overlay_state(state)?;
-    update(&mut overlay);
-    Ok(overlay.snapshot())
-}
-
 fn apply_runtime_effect(
     state: &OverlayState,
     update: impl FnOnce(&mut OverlayRuntimeState),
@@ -658,14 +649,6 @@ pub fn reconcile_caption_window_geometry(app: &AppHandle) -> Result<(), String> 
     }
 
     Ok(())
-}
-
-fn sync_caption_rail_bounds_best_effort(app: &AppHandle, bounds: &OverlayBounds) -> Option<String> {
-    if maybe_caption_rail_window(app).is_none() {
-        return None;
-    }
-
-    sync_caption_rail_bounds(app, bounds).err()
 }
 
 fn sync_overlay_visibility(
