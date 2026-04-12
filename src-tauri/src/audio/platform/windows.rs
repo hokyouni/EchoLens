@@ -59,20 +59,11 @@ pub async fn start(config: &AppConfig, tx: PcmSender) -> Result<Box<dyn CaptureH
 
     let (device, supported_config) = match config.audio_source {
         AudioSource::SystemOutput => {
-            // WARNING: This does NOT capture system audio output (loopback).
-            // See module-level documentation for details on the WASAPI loopback limitation.
-            tracing::warn!(
-                "SystemOutput audio source selected on Windows. \
-                 WASAPI loopback is not implemented - this will NOT capture system audio. \
-                 Consider using a virtual audio cable (e.g., VB-Cable) and selecting Microphone instead."
+            return Err(
+                "System Output audio capture is not supported on Windows. \
+                 Use a virtual audio cable (for example VB-Cable) and select Microphone instead."
+                    .into(),
             );
-            let device = host
-                .default_output_device()
-                .ok_or("No default output device")?;
-            let supported_config = device
-                .default_output_config()
-                .map_err(|err| err.to_string())?;
-            (device, supported_config)
         }
         AudioSource::Microphone => {
             let device = host

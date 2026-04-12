@@ -44,6 +44,7 @@ pub struct OverlaySnapshot {
     pub always_on_top: bool,
     pub visible_on_all_workspaces_requested: bool,
     pub fullscreen_assist_active: bool,
+    pub engine_starting: bool,
     pub last_action: Option<String>,
     pub last_error: Option<String>,
     pub engine_running: bool,
@@ -66,6 +67,7 @@ pub struct OverlayRuntimeState {
     always_on_top: bool,
     visible_on_all_workspaces_requested: bool,
     fullscreen_assist_active: bool,
+    engine_starting: bool,
     last_action: Option<String>,
     last_error: Option<String>,
     engine_running: bool,
@@ -82,6 +84,7 @@ impl Default for OverlayRuntimeState {
             always_on_top: true,
             visible_on_all_workspaces_requested: true,
             fullscreen_assist_active: false,
+            engine_starting: false,
             last_action: None,
             last_error: None,
             engine_running: false,
@@ -92,7 +95,18 @@ impl Default for OverlayRuntimeState {
 }
 
 impl OverlayRuntimeState {
+    pub fn record_engine_starting(&mut self) {
+        self.engine_starting = true;
+        self.engine_running = false;
+        if !self.manual_hidden {
+            self.visible = true;
+        }
+        self.last_action = Some("engine_starting".to_string());
+        self.last_error = None;
+    }
+
     pub fn record_engine_started(&mut self) {
+        self.engine_starting = false;
         self.engine_running = true;
         if !self.manual_hidden {
             self.visible = true;
@@ -102,6 +116,7 @@ impl OverlayRuntimeState {
     }
 
     pub fn record_engine_stopped(&mut self) {
+        self.engine_starting = false;
         self.engine_running = false;
         self.visible = false;
         self.manual_hidden = false;
@@ -120,7 +135,7 @@ impl OverlayRuntimeState {
         self.visible = false;
         match reason {
             OverlayReason::User => {
-                if self.engine_running {
+                if self.engine_running || self.engine_starting {
                     self.manual_hidden = true;
                 }
             }
@@ -166,6 +181,7 @@ impl OverlayRuntimeState {
             always_on_top: self.always_on_top,
             visible_on_all_workspaces_requested: self.visible_on_all_workspaces_requested,
             fullscreen_assist_active: self.fullscreen_assist_active,
+            engine_starting: self.engine_starting,
             last_action: self.last_action.clone(),
             last_error: self.last_error.clone(),
             engine_running: self.engine_running,
@@ -235,6 +251,12 @@ pub fn overlay_sync_bounds(
 
 pub fn handle_engine_started(app: &AppHandle, state: &OverlayState) -> Result<(), String> {
     let _ = apply_overlay_transition(app, state, OverlayRuntimeState::record_engine_started)?;
+
+    Ok(())
+}
+
+pub fn handle_engine_starting(app: &AppHandle, state: &OverlayState) -> Result<(), String> {
+    let _ = apply_overlay_transition(app, state, OverlayRuntimeState::record_engine_starting)?;
 
     Ok(())
 }
@@ -914,6 +936,7 @@ mod tests {
         assert!(default_snapshot.always_on_top);
         assert!(default_snapshot.visible_on_all_workspaces_requested);
         assert!(!default_snapshot.fullscreen_assist_active);
+        assert!(!default_snapshot.engine_starting);
         assert!(default_snapshot.caption_bounds.is_none());
 
         state.set_click_through(true);
@@ -935,6 +958,12 @@ mod tests {
         );
 
         state.set_always_on_top(true);
+        state.record_engine_starting();
+
+        let starting_snapshot = state.snapshot();
+        assert!(starting_snapshot.engine_starting);
+        assert!(!starting_snapshot.engine_running);
+        assert_eq!(starting_snapshot.last_action.as_deref(), Some("engine_starting"));
 
         state.record_engine_started();
         state.hide(OverlayReason::User);
@@ -951,6 +980,7 @@ mod tests {
         state.record_engine_started();
 
         let snapshot = state.snapshot();
+        assert!(!snapshot.engine_starting);
         assert!(snapshot.engine_running);
         assert!(snapshot.visible);
         assert!(!snapshot.manual_hidden_this_run);
@@ -970,6 +1000,7 @@ mod tests {
         state.hide(OverlayReason::EngineStart);
 
         let snapshot = state.snapshot();
+        assert!(!snapshot.engine_starting);
         assert!(snapshot.engine_running);
         assert!(!snapshot.visible);
         assert!(snapshot.manual_hidden_this_run);
@@ -982,6 +1013,20 @@ mod tests {
     }
 
     #[test]
+    fn user_hide_during_engine_start_marks_manual_hidden() {
+        let mut state = OverlayRuntimeState::default();
+        state.record_engine_starting();
+        state.hide(OverlayReason::User);
+        state.record_engine_started();
+
+        let snapshot = state.snapshot();
+        assert!(!snapshot.engine_starting);
+        assert!(snapshot.engine_running);
+        assert!(!snapshot.visible);
+        assert!(snapshot.manual_hidden_this_run);
+    }
+
+    #[test]
     fn engine_stop_clears_manual_hidden_and_hides_overlay() {
         let mut state = OverlayRuntimeState::default();
         state.record_engine_started();
@@ -989,6 +1034,7 @@ mod tests {
         state.hide(OverlayReason::EngineStop);
 
         let hidden_snapshot = state.snapshot();
+        assert!(!hidden_snapshot.engine_starting);
         assert!(hidden_snapshot.engine_running);
         assert!(!hidden_snapshot.visible);
         assert!(!hidden_snapshot.manual_hidden_this_run);
@@ -1000,6 +1046,7 @@ mod tests {
         state.record_engine_stopped();
 
         let snapshot = state.snapshot();
+        assert!(!snapshot.engine_starting);
         assert!(!snapshot.engine_running);
         assert!(!snapshot.visible);
         assert!(!snapshot.manual_hidden_this_run);

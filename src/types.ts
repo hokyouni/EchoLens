@@ -67,6 +67,7 @@ export interface OverlayState {
   always_on_top: boolean
   visible_on_all_workspaces_requested: boolean
   fullscreen_assist_active: boolean
+  engine_starting: boolean
   engine_running: boolean
   caption_bounds: OverlayBounds | null
   caption_rail_bounds: OverlayBounds | null

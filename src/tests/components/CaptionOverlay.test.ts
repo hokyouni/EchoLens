@@ -12,7 +12,11 @@ import { useConfigStore } from '../../stores/config'
 import { useEngineStore } from '../../stores/engine'
 import { useOverlayStore } from '../../stores/overlay'
 
-beforeEach(() => setActivePinia(createPinia()))
+beforeEach(() => {
+  setActivePinia(createPinia())
+  setLang('zh')
+  vi.clearAllMocks()
+})
 
 test('shows current sentence text', () => {
   const store = useCaptionStore()
@@ -146,6 +150,21 @@ test('syncs bounds on mount using the current window geometry', async () => {
   })
 })
 
+test('restores a saved floating position after config load', async () => {
+  const configStore = useConfigStore()
+  configStore.loaded = true
+  configStore.config.caption_style.position = { type: 'floating', x: 320, y: 420 }
+  const { getCurrentWindow } = await import('@tauri-apps/api/window')
+
+  mount(CaptionOverlay)
+  await flushPromises()
+
+  const windowHandle = getCurrentWindow()
+  expect(windowHandle.setPosition).toHaveBeenCalledWith(
+    expect.objectContaining({ x: 320, y: 420 }),
+  )
+})
+
 test('defers backend bounds sync until user resize ends', async () => {
   const overlayStore = useOverlayStore()
   const syncSpy = vi.spyOn(overlayStore, 'syncBounds').mockResolvedValue()
@@ -167,6 +186,38 @@ test('defers backend bounds sync until user resize ends', async () => {
   await flushPromises()
 
   expect(syncSpy).toHaveBeenCalledTimes(1)
+})
+
+test('persists a moved floating position after the debounce window', async () => {
+  vi.useFakeTimers()
+  const configStore = useConfigStore()
+  configStore.loaded = true
+  const saveSpy = vi.spyOn(configStore, 'save').mockResolvedValue()
+  const { getCurrentWindow } = await import('@tauri-apps/api/window')
+  const wrapper = mount(CaptionOverlay)
+  await flushPromises()
+  saveSpy.mockClear()
+
+  const windowHandle = getCurrentWindow() as ReturnType<typeof getCurrentWindow> & {
+    onMoved: Mock
+    outerPosition: Mock
+  }
+  windowHandle.outerPosition.mockResolvedValue({ x: 420, y: 300 })
+  const movedHandler = windowHandle.onMoved.mock.calls[0][0] as () => Promise<void>
+
+  await movedHandler()
+  await vi.advanceTimersByTimeAsync(240)
+  await flushPromises()
+
+  expect(configStore.config.caption_style.position).toEqual({
+    type: 'floating',
+    x: 420,
+    y: 300,
+  })
+  expect(saveSpy).toHaveBeenCalledTimes(1)
+
+  wrapper.unmount()
+  vi.useRealTimers()
 })
 
 test('starts dragging from the caption body and resizes from both edges', async () => {

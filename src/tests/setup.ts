@@ -20,6 +20,7 @@ const defaultOverlayState = {
   always_on_top: true,
   visible_on_all_workspaces_requested: true,
   fullscreen_assist_active: false,
+  engine_starting: false,
   engine_running: false,
   caption_bounds: null,
   caption_rail_bounds: null,
@@ -75,6 +76,7 @@ const mockWindowHandle = {
   outerSize: vi.fn().mockResolvedValue({ width: 640, height: 180 }),
   innerSize: vi.fn().mockResolvedValue({ width: 800, height: 200 }),
   setSize: vi.fn().mockResolvedValue(undefined),
+  setPosition: vi.fn().mockResolvedValue(undefined),
 }
 
 vi.mock('@tauri-apps/api/window', () => ({
@@ -91,8 +93,19 @@ class PhysicalSizeMock {
   }
 }
 
+class PhysicalPositionMock {
+  x: number
+  y: number
+
+  constructor(x: number, y: number) {
+    this.x = x
+    this.y = y
+  }
+}
+
 vi.mock('@tauri-apps/api/dpi', () => ({
   PhysicalSize: PhysicalSizeMock,
+  PhysicalPosition: PhysicalPositionMock,
 }))
 
 vi.mock('../shared/captionWindow', () => ({

@@ -4,7 +4,7 @@ use crate::types::AppConfig;
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use futures_util::{SinkExt, StreamExt};
 use tauri::{AppHandle, Emitter};
-use tokio::sync::{broadcast, mpsc};
+use tokio::sync::{broadcast, mpsc, oneshot};
 use tokio::time::{timeout, Duration};
 use tokio_tungstenite::{
     connect_async,
@@ -30,6 +30,7 @@ pub struct CaptionEvent {
 pub struct SessionError {
     pub message: String,
     pub started: bool,
+    pub retryable: bool,
 }
 
 impl SessionError {
@@ -37,6 +38,7 @@ impl SessionError {
         Self {
             message: message.into(),
             started: false,
+            retryable: true,
         }
     }
 
@@ -44,6 +46,23 @@ impl SessionError {
         Self {
             message: message.into(),
             started: true,
+            retryable: true,
+        }
+    }
+
+    fn before_start_fatal(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            started: false,
+            retryable: false,
+        }
+    }
+
+    fn after_start_fatal(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+            started: true,
+            retryable: false,
         }
     }
 }
@@ -54,8 +73,10 @@ pub async fn run_session(
     mut audio_rx: broadcast::Receiver<Vec<u8>>,
     caption_tx: mpsc::Sender<CaptionEvent>,
     token: CancellationToken,
+    started_signal: Option<oneshot::Sender<()>>,
     app: AppHandle,
 ) -> Result<(), SessionError> {
+    let mut started_signal = started_signal;
     let request = Request::builder()
         .uri(WS_URL)
         .header("Authorization", format!("Bearer {api_key}"))
@@ -65,7 +86,7 @@ pub async fn run_session(
         .header("Sec-WebSocket-Version", "13")
         .header("Sec-WebSocket-Key", generate_ws_key())
         .body(())
-        .map_err(|_| SessionError::before_start("Failed to build WebSocket request"))?;
+        .map_err(|_| SessionError::before_start_fatal("Failed to build WebSocket request"))?;
 
     let connect_result = timeout(Duration::from_secs(30), connect_async(request)).await;
 
@@ -94,7 +115,7 @@ pub async fn run_session(
         config.max_end_silence_ms,
     );
     let run_task_json = serde_json::to_string(&run_task)
-        .map_err(|error| SessionError::before_start(error.to_string()))?;
+        .map_err(|error| SessionError::before_start_fatal(error.to_string()))?;
 
     write
         .send(Message::Text(run_task_json.into()))
@@ -120,10 +141,13 @@ pub async fn run_session(
                 match message {
                     Some(Ok(Message::Text(text))) => {
                         let event: ServerEvent = serde_json::from_str(&text)
-                            .map_err(|error| SessionError::before_start(error.to_string()))?;
+                            .map_err(|error| SessionError::before_start_fatal(error.to_string()))?;
 
                         match event.header.event.as_str() {
                             "task-started" => {
+                                if let Some(signal) = started_signal.take() {
+                                    let _ = signal.send(());
+                                }
                                 emit_debug(&app, "info", "task-started received from server");
                                 let _ = app.emit("engine:error", "");
                                 break;
@@ -131,7 +155,7 @@ pub async fn run_session(
                             "task-failed" => {
                                 let error_msg = format!("Task failed before start: {text}");
                                 emit_debug(&app, "error", &error_msg);
-                                return Err(SessionError::before_start(error_msg));
+                                return Err(SessionError::before_start_fatal(error_msg));
                             }
                             _ => {}
                         }
@@ -156,7 +180,7 @@ pub async fn run_session(
     }
 
     let finish_task_json = serde_json::to_string(&FinishTaskMessage::new(&task_id))
-        .map_err(|error| SessionError::after_start(error.to_string()))?;
+        .map_err(|error| SessionError::after_start_fatal(error.to_string()))?;
 
     let mut lag_count = 0u64;
 
@@ -191,12 +215,12 @@ pub async fn run_session(
                 match message {
                     Some(Ok(Message::Text(text))) => {
                         let event = serde_json::from_str::<ServerEvent>(&text)
-                            .map_err(|error| SessionError::after_start(error.to_string()))?;
+                            .map_err(|error| SessionError::after_start_fatal(error.to_string()))?;
 
                         if event.header.event == "task-failed" {
                             let error_msg = format!("Task failed: {text}");
                             emit_debug(&app, "error", &error_msg);
-                            return Err(SessionError::after_start(error_msg));
+                            return Err(SessionError::after_start_fatal(error_msg));
                         }
 
                         // Emit debug log for caption results
@@ -375,10 +399,16 @@ mod tests {
     fn session_error_marks_whether_streaming_started() {
         let before_start = SessionError::before_start("connect failed");
         let after_start = SessionError::after_start("socket closed");
+        let fatal = SessionError::before_start_fatal("invalid api key");
 
         assert_eq!(before_start.message, "connect failed");
         assert!(!before_start.started);
+        assert!(before_start.retryable);
         assert_eq!(after_start.message, "socket closed");
         assert!(after_start.started);
+        assert!(after_start.retryable);
+        assert_eq!(fatal.message, "invalid api key");
+        assert!(!fatal.started);
+        assert!(!fatal.retryable);
     }
 }

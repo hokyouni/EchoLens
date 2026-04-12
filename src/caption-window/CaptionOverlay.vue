@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
-import { PhysicalSize } from '@tauri-apps/api/dpi'
+import { listen } from '@tauri-apps/api/event'
+import { PhysicalPosition, PhysicalSize } from '@tauri-apps/api/dpi'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 
 import { useI18n } from '../i18n'
@@ -9,13 +10,14 @@ import { useCaptionStore } from '../stores/caption'
 import { useConfigStore } from '../stores/config'
 import { useEngineStore } from '../stores/engine'
 import { useOverlayStore } from '../stores/overlay'
-import type { CaptionItem } from '../types'
+import type { CaptionItem, CaptionPosition } from '../types'
 
 const FRAME_MIN_HEIGHT_CSS = 124
 const FRAME_MAX_HEIGHT_CSS = 480
 const RAIL_GUTTER_WIDTH = 44
 const railGutterWidth = `${RAIL_GUTTER_WIDTH}px`
 const RESIZE_HANDLE_WIDTH = 16
+const resizeHandleWidth = `${RESIZE_HANDLE_WIDTH}px`
 
 const { t } = useI18n()
 const captionStore = useCaptionStore()
@@ -32,6 +34,8 @@ let unmounted = false
 let heightSyncInFlight = false
 let isUserResizing = false
 let resizeEndTimer: ReturnType<typeof setTimeout> | null = null
+let positionSaveTimer: ReturnType<typeof setTimeout> | null = null
+let restoringSavedPosition = false
 
 const captionStyle = computed(() => configStore.config.caption_style)
 const clickThroughEnabled = computed(() => overlayStore.state.click_through)
@@ -82,6 +86,65 @@ async function syncBounds() {
     width: size.width,
     height: size.height,
   })
+}
+
+function hasRestorableFloatingPosition(position: CaptionPosition) {
+  return position.type === 'floating' && (position.x !== 0 || position.y !== 0)
+}
+
+function clearPositionSaveTimer() {
+  if (positionSaveTimer !== null) {
+    clearTimeout(positionSaveTimer)
+    positionSaveTimer = null
+  }
+}
+
+async function applySavedPosition(position: CaptionPosition) {
+  if (!hasRestorableFloatingPosition(position) || unmounted) {
+    return
+  }
+
+  const currentPosition = await windowHandle.outerPosition()
+  if (currentPosition.x === position.x && currentPosition.y === position.y) {
+    return
+  }
+
+  restoringSavedPosition = true
+
+  try {
+    await windowHandle.setPosition(new PhysicalPosition(position.x, position.y))
+    await syncBounds()
+  } finally {
+    window.setTimeout(() => {
+      restoringSavedPosition = false
+    }, 120)
+  }
+}
+
+function schedulePositionSave() {
+  if (restoringSavedPosition || unmounted) {
+    return
+  }
+
+  clearPositionSaveTimer()
+  positionSaveTimer = setTimeout(async () => {
+    const currentPosition = await windowHandle.outerPosition()
+    const savedPosition = captionStyle.value.position
+    if (
+      savedPosition.type === 'floating'
+      && savedPosition.x === currentPosition.x
+      && savedPosition.y === currentPosition.y
+    ) {
+      return
+    }
+
+    configStore.config.caption_style.position = {
+      type: 'floating',
+      x: currentPosition.x,
+      y: currentPosition.y,
+    }
+    await configStore.save()
+  }, 240)
 }
 
 async function syncWindowHeight(force = false) {
@@ -199,7 +262,10 @@ function startResize(direction: 'West' | 'East', event: MouseEvent) {
 }
 
 onMounted(async () => {
-  const movedRegistration = registerUnlistener(windowHandle.onMoved(syncBounds))
+  const movedRegistration = registerUnlistener(windowHandle.onMoved(async () => {
+    await syncBounds()
+    schedulePositionSave()
+  }))
   const resizedRegistration = registerUnlistener(
     windowHandle.onResized(async () => {
       // While a native user resize drag is in progress, defer backend bounds sync
@@ -215,12 +281,18 @@ onMounted(async () => {
       await syncBounds()
     }),
   )
-  const [movedRegistered, resizedRegistered] = await Promise.all([
+  const positionRegistration = registerUnlistener(
+    listen<CaptionPosition>('overlay:position-sync', (event) => {
+      void applySavedPosition(event.payload)
+    }),
+  )
+  const [movedRegistered, resizedRegistered, positionRegistered] = await Promise.all([
     movedRegistration,
     resizedRegistration,
+    positionRegistration,
   ])
 
-  if (!movedRegistered || !resizedRegistered || unmounted) {
+  if (!movedRegistered || !resizedRegistered || !positionRegistered || unmounted) {
     return
   }
 
@@ -232,6 +304,9 @@ onMounted(async () => {
   }
 
   await syncWindowHeight(true)
+  if (configStore.loaded) {
+    await applySavedPosition(captionStyle.value.position)
+  }
   await syncBounds()
 })
 
@@ -248,8 +323,25 @@ watch(
   { deep: true, flush: 'post' },
 )
 
+watch(
+  () => [
+    configStore.loaded,
+    captionStyle.value.position.type,
+    captionStyle.value.position.x,
+    captionStyle.value.position.y,
+  ],
+  async ([loaded]) => {
+    if (!loaded) {
+      return
+    }
+
+    await applySavedPosition(captionStyle.value.position)
+  },
+)
+
 onUnmounted(() => {
   unmounted = true
+  clearPositionSaveTimer()
   if (resizeEndTimer !== null) {
     clearTimeout(resizeEndTimer)
     resizeEndTimer = null
@@ -532,7 +624,7 @@ onUnmounted(() => {
   top: 0;
   bottom: 0;
   z-index: 20;
-  width: 16px;
+  width: v-bind(resizeHandleWidth);
   cursor: ew-resize;
   pointer-events: auto;
 }

@@ -3,8 +3,8 @@
     <section class="status-bar">
       <div class="status-left">
         <span class="status-pill" :class="engineStore.status">{{ t(`engine.${engineStore.status}`) }}</span>
-        <span class="status-note">API Key {{ configStore.hasApiKey ? '已就绪' : '未配置' }}</span>
-        <span class="status-note">字幕窗 {{ overlayStore.visible ? '已显示' : '已隐藏' }}</span>
+        <span class="status-note">API Key {{ configStore.hasApiKey ? t('common.ready') : t('common.notConfigured') }}</span>
+        <span class="status-note">{{ t('control.captionWindow') }} {{ overlayStore.visible ? t('common.visible') : t('common.hidden') }}</span>
         <div v-if="engineStore.isRunning" class="vu-meter">
           <span v-for="i in 5" :key="i" class="vu-bar" :class="{ active: i <= vuLevel + 1 }"></span>
         </div>
@@ -14,6 +14,7 @@
           v-if="!engineStore.isRunning && !engineStore.isBusy"
           data-testid="btn-start"
           class="btn-primary"
+          :disabled="startBlockedByUnsupportedAudio"
           @click="engineStore.start()"
         >
           ▶ {{ t('engine.start') }}
@@ -36,7 +37,7 @@
 
       <div v-if="engineStore.errorMessage" class="error-banner">
         <span>{{ engineStore.errorMessage }}</span>
-        <button class="ghost-btn" @click="engineStore.clearError()">关闭</button>
+        <button class="ghost-btn" @click="engineStore.clearError()">{{ t('common.close') }}</button>
       </div>
     </section>
 
@@ -50,14 +51,16 @@
 
     <section class="config-row">
       <div class="config-card">
-        <span class="config-label">音频来源</span>
+        <span class="config-label">{{ t('audio.source') }}</span>
         <select v-model="configStore.config.audio_source" @change="configStore.save()">
-          <option value="system_output">{{ t('audio.system') }}</option>
+          <option value="system_output" :disabled="isWindows">
+            {{ isWindows ? `${t('audio.system')} · ${t('common.unsupported')}` : t('audio.system') }}
+          </option>
           <option value="microphone">{{ t('audio.mic') }}</option>
         </select>
       </div>
       <div class="config-card">
-        <span class="config-label">识别语言</span>
+        <span class="config-label">{{ t('lang.source') }}</span>
         <select v-model="configStore.config.source_language" @change="configStore.save()">
           <option :value="null">{{ t('lang.auto') }}</option>
           <option value="zh">中文</option>
@@ -67,7 +70,7 @@
         </select>
       </div>
       <div class="config-card">
-        <span class="config-label">翻译目标</span>
+        <span class="config-label">{{ t('lang.target') }}</span>
         <select v-model="configStore.config.target_language" @change="onTranslationChange()">
           <option value="">{{ t('lang.none') }}</option>
           <option value="zh">中文</option>
@@ -81,14 +84,11 @@
     <section class="readiness-row">
       <div class="check-item" :class="{ ok: configStore.hasApiKey }">
         <span class="check-icon">{{ configStore.hasApiKey ? '✓' : '△' }}</span>
-        <span>API Key {{ configStore.hasApiKey ? '已就绪' : '未配置' }}</span>
+        <span>API Key {{ configStore.hasApiKey ? t('common.ready') : t('common.notConfigured') }}</span>
       </div>
-      <div
-        class="check-item"
-        :class="{ ok: configStore.config.audio_source === 'microphone' || configStore.config.macos_audio_backend === 'screen_capture_kit' }"
-      >
+      <div class="check-item" :class="{ ok: audioSourceReady }">
         <span class="check-icon">✓</span>
-        <span>{{ configStore.config.audio_source === 'microphone' ? '麦克风输入' : `系统输出 · ${configStore.config.macos_audio_backend}` }}</span>
+        <span>{{ audioSourceSummary }}</span>
       </div>
     </section>
   </div>
@@ -114,9 +114,47 @@ const { t } = useI18n()
 const micPermission = ref<'granted' | 'denied' | 'not_determined'>('granted')
 
 const isWindows = navigator.platform.toLowerCase().includes('win')
+const isMacos = navigator.platform.toLowerCase().includes('mac')
 
 const showWindowsSystemAudioWarning = computed(() => {
   return isWindows && configStore.config.audio_source === 'system_output'
+})
+
+const startBlockedByUnsupportedAudio = computed(() => showWindowsSystemAudioWarning.value)
+
+const audioSourceReady = computed(() => {
+  if (showWindowsSystemAudioWarning.value) {
+    return false
+  }
+
+  if (configStore.config.audio_source === 'microphone') {
+    return true
+  }
+
+  if (isMacos) {
+    return configStore.config.macos_audio_backend === 'screen_capture_kit'
+  }
+
+  return true
+})
+
+const audioSourceSummary = computed(() => {
+  if (configStore.config.audio_source === 'microphone') {
+    return t('control.audioReadyMicrophone')
+  }
+
+  if (showWindowsSystemAudioWarning.value) {
+    return `${t('audio.system')} · ${t('common.unsupported')}`
+  }
+
+  if (isMacos) {
+    const backendLabel = configStore.config.macos_audio_backend === 'black_hole'
+      ? t('settings.blackhole')
+      : t('settings.sckit')
+    return `${t('control.audioReadySystem')} · ${backendLabel}`
+  }
+
+  return t('control.audioReadySystem')
 })
 
 const vuLevel = computed(() => {
@@ -129,7 +167,7 @@ const vuLevel = computed(() => {
 })
 
 const overlayToggleLabel = computed(() => {
-  return overlayStore.visible ? '关闭字幕窗' : '显示字幕窗'
+  return overlayStore.visible ? t('control.hideCaptionWindow') : t('control.showCaptionWindow')
 })
 
 function onTranslationChange() {

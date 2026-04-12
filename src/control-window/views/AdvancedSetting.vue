@@ -2,15 +2,15 @@
   <div class="advanced-page">
     <section class="hero-card">
       <div>
-        <div class="eyebrow">ADVANCED</div>
-        <h1>采样、VAD 与平台后端</h1>
-        <p>把调性能、控延迟和 macOS 音频后端这些不常改但关键的参数集中起来。</p>
+        <div class="eyebrow">{{ t('settings.advanced') }}</div>
+        <h1>{{ t('advancedView.heroTitle') }}</h1>
+        <p>{{ t('advancedView.heroDescription') }}</p>
       </div>
     </section>
 
     <section class="advanced-grid">
       <article class="panel-card">
-        <div class="panel-kicker">STREAM</div>
+        <div class="panel-kicker">{{ t('advancedView.stream') }}</div>
         <h2>{{ t('settings.chunkMs') }}</h2>
         <div class="range-row">
           <input
@@ -23,29 +23,29 @@
           />
           <strong>{{ configStore.config.chunk_ms }}ms</strong>
         </div>
-        <p>值越小，实时性越好；值越大，上传频率越低。默认 100ms。</p>
+        <p>{{ t('advancedView.chunkDescription') }}</p>
       </article>
 
       <article class="panel-card">
-        <div class="panel-kicker">FILTER</div>
+        <div class="panel-kicker">{{ t('advancedView.filter') }}</div>
         <h2>{{ t('settings.vad') }}</h2>
         <label class="toggle-row">
-          <span>静音时不上传音频帧，减少 API 调用量。</span>
+          <span>{{ t('advancedView.vadDescription') }}</span>
           <input v-model="configStore.config.vad_enabled" type="checkbox" @change="configStore.save()" />
         </label>
       </article>
 
       <article v-if="isMacos" class="panel-card">
-        <div class="panel-kicker">MACOS</div>
+        <div class="panel-kicker">{{ t('advancedView.macos') }}</div>
         <h2>{{ t('settings.macBackend') }}</h2>
         <label class="field">
-          <span>音频后端</span>
+          <span>{{ t('advancedView.audioBackend') }}</span>
           <select v-model="configStore.config.macos_audio_backend" @change="configStore.save()">
             <option value="screen_capture_kit">{{ t('settings.sckit') }}</option>
             <option value="black_hole">{{ t('settings.blackhole') }}</option>
           </select>
         </label>
-        <p>ScreenCaptureKit 更原生；BlackHole 更适合你已经配好虚拟声卡的场景。</p>
+        <p>{{ t('advancedView.macDescription') }}</p>
       </article>
     </section>
   </div>

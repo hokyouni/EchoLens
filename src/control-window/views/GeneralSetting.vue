@@ -2,19 +2,19 @@
   <div class="settings-page">
     <section class="hero-card">
       <div>
-        <div class="eyebrow">GENERAL</div>
-        <h1>基础设置与 API Key</h1>
-        <p>敏感信息继续交给系统钥匙链管理，界面只负责展示状态和触发保存。</p>
+        <div class="eyebrow">{{ t('settings.general') }}</div>
+        <h1>{{ t('generalView.heroTitle') }}</h1>
+        <p>{{ t('generalView.heroDescription') }}</p>
       </div>
       <div class="hero-status" :class="{ ready: configStore.hasApiKey }">
-        {{ configStore.hasApiKey ? 'Keychain 已配置' : '等待配置 API Key' }}
+        {{ configStore.hasApiKey ? t('generalView.keychainReady') : t('generalView.keychainWaiting') }}
       </div>
     </section>
 
     <section class="settings-grid">
       <article class="panel-card">
-        <div class="panel-kicker">LANGUAGE</div>
-        <h2>界面语言</h2>
+        <div class="panel-kicker">{{ t('settings.uiLang') }}</div>
+        <h2>{{ t('settings.uiLang') }}</h2>
         <label class="field">
           <span>{{ t('settings.uiLang') }}</span>
           <select v-model="configStore.config.ui_language" @change="onLangChange()">
@@ -26,10 +26,10 @@
       </article>
 
       <article class="panel-card key-card">
-        <div class="panel-kicker">CREDENTIALS</div>
+        <div class="panel-kicker">{{ t('settings.apiKey') }}</div>
         <h2>{{ t('settings.apiKey') }}</h2>
         <p class="panel-copy">
-          当前状态：{{ configStore.hasApiKey ? t('settings.apiKeySet') : t('settings.apiKeyUnset') }}
+          {{ t('settings.currentStatus') }}：{{ configStore.hasApiKey ? t('settings.apiKeySet') : t('settings.apiKeyUnset') }}
         </p>
 
         <div class="action-row">
@@ -49,8 +49,8 @@
             @keydown.enter="saveKey()"
           />
           <div class="action-row">
-            <button class="primary-btn" @click="saveKey()">保存到钥匙链</button>
-            <button class="soft-btn" @click="cancelEdit()">取消</button>
+            <button class="primary-btn" @click="saveKey()">{{ t('generalView.saveToKeychain') }}</button>
+            <button class="soft-btn" @click="cancelEdit()">{{ t('common.cancel') }}</button>
           </div>
         </div>
 

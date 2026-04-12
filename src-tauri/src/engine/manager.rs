@@ -35,6 +35,30 @@ fn next_retry_count(current_retry: u32, started: bool) -> u32 {
     }
 }
 
+const MAX_RETRIES: u32 = 5;
+const RETRY_DELAYS_SECS: [u64; MAX_RETRIES as usize] = [1, 2, 4, 8, 16];
+
+fn next_retry_plan(
+    current_retry: u32,
+    error: &client::SessionError,
+) -> Option<(u32, u64)> {
+    if !error.retryable {
+        return None;
+    }
+
+    let retry = next_retry_count(current_retry, error.started);
+    if retry > MAX_RETRIES {
+        return None;
+    }
+
+    let delay = RETRY_DELAYS_SECS
+        .get(retry as usize - 1)
+        .copied()
+        .unwrap_or(*RETRY_DELAYS_SECS.last().unwrap_or(&16));
+
+    Some((retry, delay))
+}
+
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EngineStatus {
@@ -232,48 +256,91 @@ async fn run_engine(
         }
     });
 
-    mark_running(&manager).await;
-    let _ = app.emit("engine:status", "running");
     emit_debug(&app, "info", "WebSocket session connecting");
 
     let mut retry = 0u32;
-    let delays = [1u64, 2, 4, 8, 16];
     let app_for_session = app.clone();
+    let mut session_started = false;
 
     loop {
-        let result = client::run_session(
-            &api_key,
-            &config,
-            audio_tx.subscribe(),
-            caption_tx.clone(),
-            token.clone(),
-            app_for_session.clone(),
-        )
-        .await;
+        let result = if session_started {
+            client::run_session(
+                &api_key,
+                &config,
+                audio_tx.subscribe(),
+                caption_tx.clone(),
+                token.clone(),
+                None,
+                app_for_session.clone(),
+            )
+            .await
+        } else {
+            let (started_tx, started_rx) = oneshot::channel::<()>();
+            let session = client::run_session(
+                &api_key,
+                &config,
+                audio_tx.subscribe(),
+                caption_tx.clone(),
+                token.clone(),
+                Some(started_tx),
+                app_for_session.clone(),
+            );
+            tokio::pin!(session);
+            let mut started_rx = Some(started_rx);
+
+            loop {
+                if let Some(rx) = started_rx.as_mut() {
+                    tokio::select! {
+                        started = rx => {
+                            if started.is_ok() {
+                                session_started = true;
+                                mark_running(&manager).await;
+                                let _ = app.emit("engine:status", "running");
+                                emit_debug(&app, "info", "Realtime session started");
+                                sync_overlay_engine_started(&app);
+                            }
+                            started_rx = None;
+                        }
+                        result = &mut session => break result,
+                    }
+                } else {
+                    break session.await;
+                }
+            }
+        };
 
         match result {
             Ok(()) => break,
             Err(_) if token.is_cancelled() => break,
             Err(error) => {
-                retry = next_retry_count(retry, error.started);
-
-                if retry > 5 {
-                    let error_msg = format!("Failed after 5 retries: {}", error.message);
+                if let Some((next_retry, delay)) = next_retry_plan(retry, &error) {
+                    retry = next_retry;
+                    tracing::warn!(
+                        "Gummy reconnect attempt {retry}/{MAX_RETRIES} in {delay}s: {}",
+                        error.message
+                    );
+                    emit_debug(
+                        &app,
+                        "warn",
+                        &format!("Reconnecting ({retry}/{MAX_RETRIES})..."),
+                    );
+                    let _ = app.emit(
+                        "engine:error",
+                        format!("Reconnecting ({retry}/{MAX_RETRIES})..."),
+                    );
+                    tokio::select! {
+                        _ = token.cancelled() => break,
+                        _ = tokio::time::sleep(tokio::time::Duration::from_secs(delay)) => {}
+                    }
+                } else {
+                    let error_msg = if error.retryable {
+                        format!("Failed after {MAX_RETRIES} retries: {}", error.message)
+                    } else {
+                        error.message
+                    };
                     emit_debug(&app, "error", &format!("Engine error: {}", error_msg));
                     let _ = app.emit("engine:error", error_msg);
                     break;
-                }
-
-                let delay = delays.get(retry as usize - 1).copied().unwrap_or(16);
-                tracing::warn!(
-                    "Gummy reconnect attempt {retry}/5 in {delay}s: {}",
-                    error.message
-                );
-                emit_debug(&app, "warn", &format!("Reconnecting ({}/5)...", retry));
-                let _ = app.emit("engine:error", format!("Reconnecting ({retry}/5)..."));
-                tokio::select! {
-                    _ = token.cancelled() => break,
-                    _ = tokio::time::sleep(tokio::time::Duration::from_secs(delay)) => {}
                 }
             }
         }
@@ -306,6 +373,14 @@ fn sync_overlay_engine_stopped(app: &AppHandle) {
 
     if let Err(error) = crate::overlay::handle_engine_stopped(app, overlay_state.inner()) {
         crate::overlay::report_engine_overlay_follow_up_error(app, "stop", &error);
+    }
+}
+
+fn sync_overlay_engine_started(app: &AppHandle) {
+    let overlay_state = app.state::<crate::overlay::OverlayState>();
+
+    if let Err(error) = crate::overlay::handle_engine_started(app, overlay_state.inner()) {
+        crate::overlay::report_engine_overlay_follow_up_error(app, "start", &error);
     }
 }
 
@@ -353,5 +428,29 @@ mod tests {
         assert_eq!(next_retry_count(0, false), 1);
         assert_eq!(next_retry_count(3, false), 4);
         assert_eq!(next_retry_count(4, true), 1);
+    }
+
+    #[test]
+    fn retry_plan_stops_on_fatal_errors() {
+        let error = client::SessionError {
+            message: "invalid api key".into(),
+            started: false,
+            retryable: false,
+        };
+
+        assert_eq!(next_retry_plan(0, &error), None);
+    }
+
+    #[test]
+    fn retry_plan_uses_backoff_for_retryable_errors() {
+        let error = client::SessionError {
+            message: "connect timeout".into(),
+            started: false,
+            retryable: true,
+        };
+
+        assert_eq!(next_retry_plan(0, &error), Some((1, 1)));
+        assert_eq!(next_retry_plan(4, &error), Some((5, 16)));
+        assert_eq!(next_retry_plan(5, &error), None);
     }
 }

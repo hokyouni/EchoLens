@@ -17,6 +17,7 @@ const DEFAULT_STATE: OverlayState = {
   always_on_top: true,
   visible_on_all_workspaces_requested: true,
   fullscreen_assist_active: false,
+  engine_starting: false,
   engine_running: false,
   caption_bounds: null,
   caption_rail_bounds: null,
@@ -80,7 +81,8 @@ export const useOverlayStore = defineStore('overlay', () => {
     const previous = { ...state.value }
     patchState({
       visible: false,
-      manual_hidden_this_run: reason === 'user' ? previous.engine_running : false,
+      manual_hidden_this_run:
+        reason === 'user' ? previous.engine_running || previous.engine_starting : false,
       last_action: `overlay_hide:${reason}`,
       last_error: null,
     })

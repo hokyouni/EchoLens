@@ -27,7 +27,7 @@ pub async fn engine_start(
         .await?;
     drop(manager);
 
-    if let Err(error) = crate::overlay::handle_engine_started(&app, overlay_state.inner()) {
+    if let Err(error) = crate::overlay::handle_engine_starting(&app, overlay_state.inner()) {
         crate::overlay::report_engine_overlay_follow_up_error(&app, "start", &error);
     }
     Ok(())

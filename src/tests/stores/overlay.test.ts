@@ -25,6 +25,7 @@ function makeState(overrides: Partial<OverlayState> = {}): OverlayState {
     always_on_top: true,
     visible_on_all_workspaces_requested: true,
     fullscreen_assist_active: false,
+    engine_starting: false,
     engine_running: false,
     caption_bounds: null,
     caption_rail_bounds: null,
@@ -147,6 +148,15 @@ describe('useOverlayStore', () => {
 
     hideDeferred.resolve(makeState({ visible: false }))
     await hidePromise
+  })
+
+  test('user hide marks the run as manually hidden while the engine is starting', async () => {
+    const store = useOverlayStore()
+    store.state.engine_starting = true
+
+    await store.hide('user')
+
+    expect(store.state.manual_hidden_this_run).toBe(true)
   })
 
   test('init cleans up registered listeners when refresh fails', async () => {

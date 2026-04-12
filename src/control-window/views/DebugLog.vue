@@ -37,12 +37,14 @@ onMounted(() => {
 <template>
   <div class="debug-page">
     <section class="overlay-card">
-      <h2>Overlay Debug</h2>
+      <h2>{{ t('debug.overlayTitle') }}</h2>
       <div class="overlay-grid">
         <div><span>visible</span><strong>{{ overlayStore.state.visible }}</strong></div>
         <div><span>manual_hidden_this_run</span><strong>{{ overlayStore.state.manual_hidden_this_run }}</strong></div>
         <div><span>click_through</span><strong>{{ overlayStore.state.click_through }}</strong></div>
         <div><span>always_on_top</span><strong>{{ overlayStore.state.always_on_top }}</strong></div>
+        <div><span>engine_starting</span><strong>{{ overlayStore.state.engine_starting }}</strong></div>
+        <div><span>engine_running</span><strong>{{ overlayStore.state.engine_running }}</strong></div>
         <div><span>last_action</span><strong>{{ overlayStore.state.last_action ?? 'null' }}</strong></div>
         <div><span>last_error</span><strong>{{ overlayStore.state.last_error ?? 'null' }}</strong></div>
       </div>

@@ -3,7 +3,7 @@
     <section class="preview-card">
       <div class="preview-head">
         <div>
-          <div class="eyebrow">STYLE</div>
+          <div class="eyebrow">{{ t('style.sectionEditor') }}</div>
           <h1>{{ t('style.editor') }}</h1>
         </div>
       </div>
@@ -46,7 +46,7 @@
 
     <section class="studio-grid">
       <article class="panel-card">
-        <div class="panel-kicker">TEXT</div>
+        <div class="panel-kicker">{{ t('style.sectionText') }}</div>
         <h2>{{ t('style.text') }}</h2>
         <div class="ctrl-row">
           <span class="ctrl-label">{{ t('style.fontSize') }}</span>
@@ -95,7 +95,7 @@
       </article>
 
       <article class="panel-card">
-        <div class="panel-kicker">SURFACE</div>
+        <div class="panel-kicker">{{ t('style.sectionSurface') }}</div>
         <h2>{{ t('style.bg') }}</h2>
         <div class="ctrl-row">
           <span class="ctrl-label">{{ t('style.surfaceColor') }}</span>
@@ -149,7 +149,7 @@
       </article>
 
       <article class="panel-card">
-        <div class="panel-kicker">WINDOW</div>
+        <div class="panel-kicker">{{ t('style.sectionWindow') }}</div>
         <h2>{{ t('style.window') }}</h2>
         <label class="field">
           <span>{{ t('style.recentLines') }}</span>
@@ -553,4 +553,3 @@ function hexToRgb(hex: string) {
   }
 }
 </style>
-

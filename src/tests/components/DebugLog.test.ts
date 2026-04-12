@@ -4,10 +4,14 @@ import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, expect, test } from 'vitest'
 
+import { setLang } from '../../i18n'
 import DebugLog from '../../control-window/views/DebugLog.vue'
 import { useOverlayStore } from '../../stores/overlay'
 
-beforeEach(() => setActivePinia(createPinia()))
+beforeEach(() => {
+  setActivePinia(createPinia())
+  setLang('zh')
+})
 
 test('renders the latest overlay error in the debug snapshot', () => {
   const overlayStore = useOverlayStore()
@@ -24,6 +28,7 @@ test('renders overlay snapshot flags and recent overlay events', () => {
   overlayStore.state.manual_hidden_this_run = true
   overlayStore.state.click_through = true
   overlayStore.state.always_on_top = false
+  overlayStore.state.engine_starting = true
   overlayStore.state.engine_running = true
   overlayStore.state.last_action = 'overlay_hide:user'
   overlayStore.events = [
@@ -33,12 +38,13 @@ test('renders overlay snapshot flags and recent overlay events', () => {
 
   const wrapper = mount(DebugLog)
 
-  expect(wrapper.text()).toContain('Overlay Debug')
+  expect(wrapper.text()).toContain('Overlay 调试')
   expect(wrapper.text()).toContain('visible')
   expect(wrapper.text()).toContain('true')
   expect(wrapper.text()).toContain('manual_hidden_this_run')
   expect(wrapper.text()).toContain('click_through')
   expect(wrapper.text()).toContain('always_on_top')
+  expect(wrapper.text()).toContain('engine_starting')
   expect(wrapper.text()).toContain('overlay_hide:user')
   expect(wrapper.text()).toContain('overlay_show:user')
   expect(wrapper.text()).toContain('rail_sync_failed')

@@ -6,12 +6,14 @@ import { invoke } from '@tauri-apps/api/core'
 import { beforeEach, expect, test, vi } from 'vitest'
 
 import EngineControl from '../../control-window/views/EngineControl.vue'
+import { setLang } from '../../i18n'
 import { useEngineStore } from '../../stores/engine'
 import { useOverlayStore } from '../../stores/overlay'
 
 beforeEach(() => {
   vi.restoreAllMocks()
   setActivePinia(createPinia())
+  setLang('zh')
   vi.mocked(invoke).mockReset().mockImplementation(async (command: string) => {
     if (command === 'check_mic_permission') {
       return 'granted'
@@ -79,4 +81,23 @@ test('overlay toggle stays enabled even when the engine is stopped', () => {
   const wrapper = mount(EngineControl)
 
   expect(wrapper.get('[data-testid="btn-overlay-toggle"]').attributes('disabled')).toBeUndefined()
+})
+
+test('blocks unsupported Windows system output capture in the UI', () => {
+  const originalPlatform = navigator.platform
+  Object.defineProperty(window.navigator, 'platform', {
+    configurable: true,
+    value: 'Win32',
+  })
+
+  const wrapper = mount(EngineControl)
+
+  expect(wrapper.text()).toContain('Windows 不支持系统输出音频采集')
+  expect(wrapper.get('[data-testid="btn-start"]').attributes('disabled')).toBeDefined()
+  expect(wrapper.get('option[value="system_output"]').attributes('disabled')).toBeDefined()
+
+  Object.defineProperty(window.navigator, 'platform', {
+    configurable: true,
+    value: originalPlatform,
+  })
 })

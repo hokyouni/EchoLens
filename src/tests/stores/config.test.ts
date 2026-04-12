@@ -5,11 +5,13 @@ import { invoke } from '@tauri-apps/api/core'
 import { emit } from '@tauri-apps/api/event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
+import { getLang, setLang } from '../../i18n'
 import { useConfigStore } from '../../stores/config'
 
 describe('useConfigStore — API key', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
+    setLang('zh')
     vi.mocked(invoke).mockReset()
     vi.mocked(emit).mockReset()
   })
@@ -31,7 +33,39 @@ describe('useConfigStore — API key', () => {
     await store.save()
 
     expect(invoke).toHaveBeenCalledWith('config_set', { config: store.config })
+    expect(emit).toHaveBeenCalledWith('config:update', store.config)
     expect(emit).toHaveBeenCalledWith('overlay:position-sync', { type: 'floating', x: 8, y: 12 })
+  })
+
+  test('init applies cross-window config updates and switches locale', async () => {
+    const listeners = new Map<string, (event: { payload: unknown }) => void>()
+    vi.mocked(emit).mockResolvedValue(undefined)
+    const { listen } = await import('@tauri-apps/api/event')
+    vi.mocked(listen).mockImplementation(async (eventName, handler) => {
+      listeners.set(eventName, handler as (event: { payload: unknown }) => void)
+      return () => {}
+    })
+    const store = useConfigStore()
+
+    await store.init()
+    listeners.get('config:update')?.({
+      payload: {
+        audio_source: 'microphone',
+        macos_audio_backend: 'screen_capture_kit',
+        source_language: null,
+        translation_enabled: false,
+        target_language: 'en',
+        caption_style: { font_size: 1.5 },
+        ui_language: 'ja',
+        chunk_ms: 100,
+        vad_enabled: false,
+        max_end_silence_ms: 800,
+      },
+    })
+
+    expect(store.config.audio_source).toBe('microphone')
+    expect(store.config.caption_style.font_size).toBe(1.5)
+    expect(getLang()).toBe('ja')
   })
 
   test('setApiKey sets hasApiKey true when key_status confirms storage', async () => {

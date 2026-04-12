@@ -20,6 +20,14 @@ const DEFAULT_CONFIG: AppConfig = {
   max_end_silence_ms: 800,
 }
 
+function normalizeLang(lang: string): Lang {
+  if (lang === 'en' || lang === 'ja' || lang === 'zh') {
+    return lang
+  }
+
+  return 'zh'
+}
+
 export const useConfigStore = defineStore('config', () => {
   const config = ref<AppConfig>({
     ...DEFAULT_CONFIG,
@@ -28,6 +36,7 @@ export const useConfigStore = defineStore('config', () => {
   const hasApiKey = ref(false)
   const keyError = ref<string | null>(null)
   const initialized = ref(false)
+  const loaded = ref(false)
   const unlisteners: UnlistenFn[] = []
 
   function normalizeError(error: unknown) {
@@ -43,6 +52,7 @@ export const useConfigStore = defineStore('config', () => {
         ...nextConfig.caption_style,
       },
     }
+    setLang(normalizeLang(config.value.ui_language))
   }
 
   async function refreshApiKeyStatus() {
@@ -58,12 +68,13 @@ export const useConfigStore = defineStore('config', () => {
 
   async function load() {
     applyConfig(await invoke<AppConfig>('config_get'))
+    loaded.value = true
     await refreshApiKeyStatus()
-    setLang(config.value.ui_language as Lang)
   }
 
   async function save() {
     await invoke('config_set', { config: config.value })
+    await emit<AppConfig>('config:update', config.value)
     await emit<CaptionPosition>('overlay:position-sync', config.value.caption_style.position)
   }
 
@@ -113,6 +124,12 @@ export const useConfigStore = defineStore('config', () => {
       }
     })
     unlisteners.push(unlisten)
+
+    const unlistenConfig = await listen<AppConfig>('config:update', (event) => {
+      applyConfig(event.payload)
+      loaded.value = true
+    })
+    unlisteners.push(unlistenConfig)
   }
 
   function cleanup() {
@@ -125,6 +142,7 @@ export const useConfigStore = defineStore('config', () => {
     config,
     hasApiKey,
     keyError,
+    loaded,
     load,
     save,
     updateCaptionStyle,

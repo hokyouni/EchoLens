@@ -2,9 +2,9 @@
   <div class="log-page">
     <section class="hero-card">
       <div>
-        <div class="eyebrow">LOG</div>
+        <div class="eyebrow">{{ t('logView.kicker') }}</div>
         <h1>{{ t('caption.log') }}</h1>
-        <p>这里保留完整的最终句子结果，便于回看、导出和确认识别质量。</p>
+        <p>{{ t('logView.description') }}</p>
       </div>
       <div class="hero-actions">
         <button class="soft-btn" @click="captionStore.clear()">{{ t('caption.clear') }}</button>
@@ -15,11 +15,11 @@
 
     <section class="log-card">
       <header class="log-header">
-        <strong>{{ finalItems.length }} 条最终字幕</strong>
-        <span>只展示 `sentence_end = true` 的结果，避免中间态刷屏。</span>
+        <strong>{{ finalItems.length }} {{ t('logView.finalCountUnit') }}</strong>
+        <span>{{ t('logView.finalOnly') }}</span>
       </header>
       <div ref="logBodyRef" class="log-body">
-        <div v-if="captionStore.log.length === 0" class="log-empty">还没有字幕记录</div>
+        <div v-if="captionStore.log.length === 0" class="log-empty">{{ t('logView.empty') }}</div>
         <article v-for="item in finalItems" :key="item.sentence_id" class="log-row">
           <div class="log-time">{{ formatTime(item.begin_time) }}</div>
           <div class="log-copy">
