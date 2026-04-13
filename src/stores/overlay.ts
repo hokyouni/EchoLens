@@ -59,6 +59,7 @@ export const useOverlayStore = defineStore('overlay', () => {
 
   async function show(reason: OverlayReason) {
     const previous = { ...state.value }
+    // Optimistic update with rollback on failure
     patchState({
       visible: true,
       manual_hidden_this_run: false,
@@ -72,6 +73,7 @@ export const useOverlayStore = defineStore('overlay', () => {
         applyState(snapshot)
       }
     } catch (error) {
+      // Rollback to previous state on error
       applyState(previous)
       throw error
     }
@@ -79,6 +81,7 @@ export const useOverlayStore = defineStore('overlay', () => {
 
   async function hide(reason: OverlayReason) {
     const previous = { ...state.value }
+    // Optimistic update with rollback on failure
     patchState({
       visible: false,
       manual_hidden_this_run:
@@ -93,6 +96,7 @@ export const useOverlayStore = defineStore('overlay', () => {
         applyState(snapshot)
       }
     } catch (error) {
+      // Rollback to previous state on error
       applyState(previous)
       throw error
     }
@@ -100,6 +104,7 @@ export const useOverlayStore = defineStore('overlay', () => {
 
   async function setClickThrough(enabled: boolean) {
     const previous = { ...state.value }
+    // Optimistic update with rollback on failure
     patchState({
       click_through: enabled,
       last_action: `overlay_click_through:${enabled}`,
@@ -114,6 +119,7 @@ export const useOverlayStore = defineStore('overlay', () => {
         applyState(snapshot)
       }
     } catch (error) {
+      // Rollback to previous state on error
       applyState(previous)
       throw error
     }
@@ -121,6 +127,7 @@ export const useOverlayStore = defineStore('overlay', () => {
 
   async function setAlwaysOnTop(enabled: boolean) {
     const previous = { ...state.value }
+    // Optimistic update with rollback on failure
     patchState({
       always_on_top: enabled,
       visible_on_all_workspaces_requested: enabled,
@@ -137,6 +144,7 @@ export const useOverlayStore = defineStore('overlay', () => {
         applyState(snapshot)
       }
     } catch (error) {
+      // Rollback to previous state on error
       applyState(previous)
       throw error
     }
@@ -166,18 +174,27 @@ export const useOverlayStore = defineStore('overlay', () => {
       pendingUnlisteners = currentPendingUnlisteners
 
       try {
+        // Check version after each async operation
         const unlistenState = await listen<OverlayState>('overlay:state', (event) => {
           applyState(event.payload)
         })
+        if (initVersion !== lifecycleVersion) {
+          unlistenState()
+          return
+        }
         currentPendingUnlisteners.push(unlistenState)
 
         const unlistenEvent = await listen<OverlayEvent>('overlay:event', (event) => {
           addEvent(event.payload)
         })
+        if (initVersion !== lifecycleVersion) {
+          unlistenEvent()
+          return
+        }
         currentPendingUnlisteners.push(unlistenEvent)
 
         await refresh()
-
+        // Final version check before marking as initialized
         if (initVersion !== lifecycleVersion) {
           return
         }

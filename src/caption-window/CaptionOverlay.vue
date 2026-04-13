@@ -33,8 +33,9 @@ let resizeObserver: ResizeObserver | null = null
 let unmounted = false
 let heightSyncInFlight = false
 let isUserResizing = false
-let resizeEndTimer: ReturnType<typeof setTimeout> | null = null
-let positionSaveTimer: ReturnType<typeof setTimeout> | null = null
+let resizeEndTimer: number | null = null
+let positionSaveTimer: number | null = null
+let restorePositionTimer: number | null = null
 let restoringSavedPosition = false
 
 const captionStyle = computed(() => configStore.config.caption_style)
@@ -115,8 +116,13 @@ async function applySavedPosition(position: CaptionPosition) {
     await windowHandle.setPosition(new PhysicalPosition(position.x, position.y))
     await syncBounds()
   } finally {
-    window.setTimeout(() => {
+    // Clear any existing restore timer before setting new one
+    if (restorePositionTimer !== null) {
+      clearTimeout(restorePositionTimer)
+    }
+    restorePositionTimer = window.setTimeout(() => {
       restoringSavedPosition = false
+      restorePositionTimer = null
     }, 120)
   }
 }
@@ -127,7 +133,7 @@ function schedulePositionSave() {
   }
 
   clearPositionSaveTimer()
-  positionSaveTimer = setTimeout(async () => {
+  positionSaveTimer = window.setTimeout(async () => {
     const currentPosition = await windowHandle.outerPosition()
     const savedPosition = captionStyle.value.position
     if (
@@ -272,7 +278,7 @@ onMounted(async () => {
       // until the drag finishes so Rust only performs any corrective clamp once.
       if (isUserResizing) {
         if (resizeEndTimer !== null) clearTimeout(resizeEndTimer)
-        resizeEndTimer = setTimeout(() => {
+        resizeEndTimer = window.setTimeout(() => {
           void finalizeUserResize()
         }, 2000)
         return
@@ -345,6 +351,10 @@ onUnmounted(() => {
   if (resizeEndTimer !== null) {
     clearTimeout(resizeEndTimer)
     resizeEndTimer = null
+  }
+  if (restorePositionTimer !== null) {
+    clearTimeout(restorePositionTimer)
+    restorePositionTimer = null
   }
   resizeObserver?.disconnect()
   unlisteners.forEach((fn) => fn())
