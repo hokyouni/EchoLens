@@ -1,26 +1,34 @@
 <template>
-  <AppLayout>
+  <AppLayout id="control-app" :class="{ dark: isDark }">
     <RouterView v-slot="{ Component }">
-      <component :is="Component" class="control-view" />
+      <Transition name="shared-axis" mode="out-in">
+        <component :is="Component" class="control-view" :key="$route.path" />
+      </Transition>
     </RouterView>
   </AppLayout>
 </template>
 
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 
 import AppLayout from './layout/AppLayout.vue'
 import { useEngineStore } from '../stores/engine'
 import { useCaptionStore } from '../stores/caption'
 import { useConfigStore } from '../stores/config'
 import { useOverlayStore } from '../stores/overlay'
+import { applyThemeToRoot, getThemeState } from './m3-tokens'
 
 const engineStore = useEngineStore()
 const captionStore = useCaptionStore()
 const configStore = useConfigStore()
 const overlayStore = useOverlayStore()
 
+const themeSeed = ref(getThemeState().seed)
+const isDark = ref(getThemeState().dark)
+
 onMounted(async () => {
+  applyThemeToRoot(themeSeed.value, isDark.value)
+
   await Promise.all([
     configStore.init(),
     engineStore.init(),
@@ -28,6 +36,10 @@ onMounted(async () => {
     overlayStore.init(),
   ])
   await configStore.load()
+})
+
+watch([themeSeed, isDark], ([seed, dark]) => {
+  applyThemeToRoot(seed, dark)
 })
 </script>
 
@@ -40,5 +52,34 @@ onMounted(async () => {
   max-width: 100%;
   min-width: 0;
   min-height: 100%;
+}
+
+/* ── Shared-axis page transition ── */
+.shared-axis-enter-active,
+.shared-axis-leave-active {
+  transition: opacity 200ms ease, transform 200ms ease;
+}
+
+.shared-axis-enter-from {
+  opacity: 0;
+  transform: translateX(16px);
+}
+
+.shared-axis-leave-to {
+  opacity: 0;
+  transform: translateX(-16px);
+}
+
+/* Respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .shared-axis-enter-active,
+  .shared-axis-leave-active {
+    transition: opacity 150ms ease;
+  }
+
+  .shared-axis-enter-from,
+  .shared-axis-leave-to {
+    transform: none;
+  }
 }
 </style>

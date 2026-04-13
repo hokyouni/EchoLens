@@ -1,25 +1,40 @@
 <template>
   <div class="log-page">
-    <section class="hero-card">
-      <div>
-        <div class="eyebrow">{{ t('logView.kicker') }}</div>
-        <h1>{{ t('caption.log') }}</h1>
-        <p>{{ t('logView.description') }}</p>
+    <!-- Hero Surface -->
+    <section class="hero-surface">
+      <div class="hero-content">
+        <span class="eyebrow">{{ t('logView.kicker') }}</span>
+        <h1 class="hero-title">{{ t('caption.log') }}</h1>
+        <p class="hero-subtitle">{{ t('logView.description') }}</p>
       </div>
       <div class="hero-actions">
-        <button class="soft-btn" @click="captionStore.clear()">{{ t('caption.clear') }}</button>
-        <button class="soft-btn" @click="doExportSrt()">{{ t('caption.exportSrt') }}</button>
-        <button class="primary-btn" @click="doExportJson()">{{ t('caption.exportJson') }}</button>
+        <button class="btn-outlined" @click="captionStore.clear()">
+          <M3Icon name="delete" :size="18" />
+          <span>{{ t('caption.clear') }}</span>
+        </button>
+        <button class="btn-tonal" @click="doExportSrt()">
+          <M3Icon name="file_download" :size="18" />
+          <span>{{ t('caption.exportSrt') }}</span>
+        </button>
+        <button class="btn-filled" @click="doExportJson()">
+          <M3Icon name="download" :size="18" />
+          <span>{{ t('caption.exportJson') }}</span>
+        </button>
       </div>
     </section>
 
-    <section class="log-card">
+    <!-- Log Surface -->
+    <section class="log-surface">
       <header class="log-header">
-        <strong>{{ finalItems.length }} {{ t('logView.finalCountUnit') }}</strong>
-        <span>{{ t('logView.finalOnly') }}</span>
+        <strong class="log-count">{{ finalItems.length }} {{ t('logView.finalCountUnit') }}</strong>
+        <span class="log-filter">{{ t('logView.finalOnly') }}</span>
       </header>
       <div ref="logBodyRef" class="log-body">
-        <div v-if="captionStore.log.length === 0" class="log-empty">{{ t('logView.empty') }}</div>
+        <div v-if="captionStore.log.length === 0" class="log-empty">
+          <M3Icon name="subtitles" :size="48" />
+          <p>{{ t('logView.empty') }}</p>
+          <p class="log-empty-hint">{{ t('logView.emptyHint') || 'Start captioning to see transcript history here.' }}</p>
+        </div>
         <article v-for="item in finalItems" :key="item.sentence_id" class="log-row">
           <div class="log-time">{{ formatTime(item.begin_time) }}</div>
           <div class="log-copy">
@@ -37,6 +52,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 
 import { useI18n } from '../../i18n'
 import { useCaptionStore } from '../../stores/caption'
+import M3Icon from '../icons/M3Icon.vue'
 
 const captionStore = useCaptionStore()
 const { t } = useI18n()
@@ -84,40 +100,44 @@ async function doExportJson() {
   height: 100%;
 }
 
-.hero-card,
-.log-card {
-  border-radius: var(--radius-xl);
-  border: 1px solid var(--line);
-  background: var(--panel);
-  box-shadow: var(--elevation-2);
-  backdrop-filter: blur(16px);
-}
-
-.hero-card {
+/* ── Hero Surface ── */
+.hero-surface {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-5);
   padding: var(--space-6);
+  border-radius: var(--radius-xl);
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.hero-content {
+  flex: 1;
+  min-width: 0;
 }
 
 .eyebrow {
+  display: block;
   font-size: var(--text-2xs);
-  font-weight: 800;
-  letter-spacing: 0.18em;
+  font-weight: 700;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--muted-soft);
+  color: var(--md-sys-color-on-surface-variant);
+  margin-bottom: var(--space-1);
 }
 
-.hero-card h1 {
-  margin: var(--space-1) 0 var(--space-2);
-  color: var(--ink);
+.hero-title {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-xl);
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
 }
 
-.hero-card p {
+.hero-subtitle {
   margin: 0;
-  color: var(--muted);
-  line-height: 1.7;
+  font-size: var(--text-sm);
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .hero-actions {
@@ -126,31 +146,52 @@ async function doExportJson() {
   gap: var(--space-2);
 }
 
-.soft-btn,
-.primary-btn {
+.btn-filled,
+.btn-tonal,
+.btn-outlined {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
   min-height: var(--btn-h-md);
   padding: 0 var(--btn-px-md);
   border-radius: var(--radius-md);
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.72);
-  color: var(--ink-soft);
-  cursor: pointer;
-  font-size: var(--text-sm);
+  border: none;
   font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease;
 }
 
-.primary-btn {
-  border-color: transparent;
-  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
-  color: #fff;
-  font-weight: 700;
+.btn-filled {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
 }
 
-.log-card {
+.btn-tonal {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.btn-outlined {
+  background: transparent;
+  border: 1px solid var(--md-sys-color-outline);
+  color: var(--md-sys-color-primary);
+}
+
+.btn-outlined:hover {
+  background: var(--state-hover);
+}
+
+/* ── Log Surface ── */
+.log-surface {
   overflow: hidden;
   flex: 1;
   display: flex;
   flex-direction: column;
+  border-radius: var(--radius-xl);
+  background: var(--md-sys-color-surface-container);
+  border: 1px solid var(--md-sys-color-outline-variant);
 }
 
 .log-header {
@@ -159,9 +200,18 @@ async function doExportJson() {
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5);
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.log-count {
   font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.log-filter {
+  font-size: var(--text-sm);
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 .log-body {
@@ -170,9 +220,23 @@ async function doExportJson() {
 }
 
 .log-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
   padding: var(--space-8);
   text-align: center;
-  color: var(--muted-soft);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.log-empty p {
+  margin: 0;
+}
+
+.log-empty-hint {
+  font-size: var(--text-sm);
+  opacity: 0.7;
 }
 
 .log-row {
@@ -180,12 +244,17 @@ async function doExportJson() {
   grid-template-columns: 112px minmax(0, 1fr);
   gap: var(--space-4);
   padding: var(--space-4) var(--space-5);
-  border-bottom: 1px solid rgba(40, 27, 15, 0.06);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  transition: background 0.1s ease;
+}
+
+.log-row:hover {
+  background: var(--md-sys-color-surface-container-high);
 }
 
 .log-time {
   font-family: var(--font-mono);
-  color: var(--muted-soft);
+  color: var(--md-sys-color-on-surface-variant);
   font-size: var(--text-xs);
 }
 
@@ -194,23 +263,32 @@ async function doExportJson() {
 }
 
 .log-text {
-  color: var(--ink);
+  color: var(--md-sys-color-on-surface);
   line-height: 1.7;
 }
 
 .log-trans {
   margin-top: var(--space-1);
-  color: var(--sky);
+  color: var(--md-sys-color-primary);
   line-height: 1.6;
 }
 
-@media (max-width: 920px) {
-  .hero-card,
-  .log-header,
-  .log-row {
-    grid-template-columns: 1fr;
+/* ── Responsive ── */
+@media (max-width: 840px) {
+  .hero-surface {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .hero-actions {
+    width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .log-row {
+    grid-template-columns: 1fr;
+    gap: var(--space-2);
   }
 }
 </style>

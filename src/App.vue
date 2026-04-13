@@ -34,8 +34,7 @@ body {
 body {
   min-width: 0;
   min-height: 0;
-  font-family: var(--font-ui);
-  color: var(--ink);
+  font-family: 'SF Pro Display', 'PingFang SC', 'IBM Plex Sans', 'Helvetica Neue', sans-serif;
   background: transparent;
 }
 
@@ -68,7 +67,10 @@ textarea {
 
 .app-root--control {
   overflow: hidden;
-  background: var(--shell-bg);
+  background:
+    radial-gradient(circle at top left, rgba(252, 223, 189, 0.66), transparent 32%),
+    radial-gradient(circle at 84% 12%, rgba(115, 160, 214, 0.16), transparent 28%),
+    linear-gradient(160deg, #f6eedf 0%, #f1e6d6 56%, #efe4d6 100%);
 }
 
 .app-root--caption {

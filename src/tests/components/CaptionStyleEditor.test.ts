@@ -19,6 +19,10 @@ beforeEach(() => {
 
 test('renders the style editor labels from the active locale dictionary', () => {
   setLang('en')
+  const store = useConfigStore()
+  // Set blur > 0 so the warning text is rendered
+  store.config.caption_style.blur_radius = 4
+
   const wrapper = mount(CaptionStyleEditor)
 
   expect(wrapper.text()).toContain('Caption Style')
@@ -81,17 +85,22 @@ test('window presentation controls update recent line count and wrapping', async
   const wrapper = mount(CaptionStyleEditor)
 
   await wrapper.find('select').setValue('4')
-  await wrapper.findAll('input[type="checkbox"]')[2].setValue(false)
+  // Toggle buttons instead of checkboxes - click the third toggle (line_break)
+  const toggles = wrapper.findAll('.toggle-switch')
+  await toggles[2].trigger('click')
 
   expect(store.config.caption_style.line_count).toBe(4)
   expect(store.config.caption_style.line_break).toBe(false)
 })
 
 test('shows GPU warning when blur > 0', () => {
+  setLang('en')
   const store = useConfigStore()
   store.config.caption_style.blur_radius = 8
 
   const wrapper = mount(CaptionStyleEditor)
 
-  expect(wrapper.find('.perf-note').classes()).toContain('visible')
+  // v-if renders the perf-note when blur > 0
+  expect(wrapper.find('.perf-note').exists()).toBe(true)
+  expect(wrapper.text()).toContain('Blur increases GPU workload')
 })

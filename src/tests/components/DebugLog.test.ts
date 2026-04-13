@@ -41,7 +41,8 @@ test('renders overlay snapshot flags and recent overlay events', () => {
   expect(wrapper.text()).toContain('Overlay 调试')
   expect(wrapper.text()).toContain('visible')
   expect(wrapper.text()).toContain('true')
-  expect(wrapper.text()).toContain('manual_hidden_this_run')
+  // Label shortened from 'manual_hidden_this_run' to 'manual_hidden'
+  expect(wrapper.text()).toContain('manual_hidden')
   expect(wrapper.text()).toContain('click_through')
   expect(wrapper.text()).toContain('always_on_top')
   expect(wrapper.text()).toContain('engine_starting')
