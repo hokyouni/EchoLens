@@ -1,10 +1,26 @@
 <template>
   <div class="studio-page">
-    <!-- Preview Card -->
+    <section class="page-header">
+      <div>
+        <span class="eyebrow">{{ t('style.sectionEditor') }}</span>
+        <h1 class="page-title">{{ t('style.editor') }}</h1>
+      </div>
+      <button class="btn-outlined" @click="resetStyle()">
+        <M3Icon name="replay" :size="18" />
+        <span>{{ t('style.reset') }}</span>
+      </button>
+    </section>
+
     <section class="preview-surface">
       <div class="preview-header">
-        <span class="eyebrow">{{ t('style.sectionEditor') }}</span>
-        <h1 class="preview-title">{{ t('style.editor') }}</h1>
+        <div>
+          <span class="panel-kicker">{{ t('style.preview') }}</span>
+          <h2 class="panel-title">{{ t('style.preview') }}</h2>
+        </div>
+        <div class="preview-badges">
+          <span class="preview-badge">{{ style.line_count }} lines</span>
+          <span class="preview-badge">{{ style.line_break ? 'Wrap' : 'Single line' }}</span>
+        </div>
       </div>
 
       <div class="preview-stage">
@@ -43,15 +59,20 @@
       </div>
     </section>
 
-    <!-- Controls Grid -->
     <section class="controls-grid">
-      <!-- Text Controls -->
       <article class="panel-card">
-        <span class="panel-kicker">{{ t('style.sectionText') }}</span>
-        <h2 class="panel-title">{{ t('style.text') }}</h2>
+        <div class="panel-head">
+          <div>
+            <span class="panel-kicker">{{ t('style.sectionText') }}</span>
+            <h2 class="panel-title">{{ t('style.text') }}</h2>
+          </div>
+        </div>
 
-        <div class="ctrl-row">
-          <span class="ctrl-label">{{ t('style.fontSize') }}</span>
+        <div class="ctrl-stack">
+          <div class="ctrl-row ctrl-row--compact">
+            <span class="ctrl-label">{{ t('style.fontSize') }}</span>
+            <span class="ctrl-value">{{ style.font_size.toFixed(1) }}rem</span>
+          </div>
           <input
             :value="style.font_size"
             type="range"
@@ -62,33 +83,34 @@
             @input="onRangeInput('font_size', $event)"
             @change="persistStyle"
           />
-          <span class="ctrl-value">{{ style.font_size.toFixed(1) }}rem</span>
-        </div>
 
-        <div class="ctrl-row">
-          <span class="ctrl-label">{{ t('style.sourceColor') }}</span>
-          <input
-            :value="style.text_color"
-            type="color"
-            class="color-input"
-            @input="onColorInput('text_color', $event)"
-            @change="persistStyle"
-          />
-        </div>
+          <div class="compact-pair-grid">
+            <div class="compact-field">
+              <span class="ctrl-label">{{ t('style.sourceColor') }}</span>
+              <input
+                :value="style.text_color"
+                type="color"
+                class="color-input"
+                @input="onColorInput('text_color', $event)"
+                @change="persistStyle"
+              />
+            </div>
+            <div class="compact-field">
+              <span class="ctrl-label">{{ t('style.translationColor') }}</span>
+              <input
+                :value="style.trans_color"
+                type="color"
+                class="color-input"
+                @input="onColorInput('trans_color', $event)"
+                @change="persistStyle"
+              />
+            </div>
+          </div>
 
-        <div class="ctrl-row">
-          <span class="ctrl-label">{{ t('style.translationColor') }}</span>
-          <input
-            :value="style.trans_color"
-            type="color"
-            class="color-input"
-            @input="onColorInput('trans_color', $event)"
-            @change="persistStyle"
-          />
-        </div>
-
-        <div class="ctrl-row">
-          <span class="ctrl-label">{{ t('style.previousFade') }}</span>
+          <div class="ctrl-row ctrl-row--compact">
+            <span class="ctrl-label">{{ t('style.previousFade') }}</span>
+            <span class="ctrl-value">{{ Math.round(style.prev_opacity * 100) }}%</span>
+          </div>
           <input
             :value="style.prev_opacity"
             type="range"
@@ -99,28 +121,33 @@
             @input="onRangeInput('prev_opacity', $event)"
             @change="persistStyle"
           />
-          <span class="ctrl-value">{{ Math.round(style.prev_opacity * 100) }}%</span>
         </div>
       </article>
 
-      <!-- Surface Controls -->
       <article class="panel-card">
-        <span class="panel-kicker">{{ t('style.sectionSurface') }}</span>
-        <h2 class="panel-title">{{ t('style.bg') }}</h2>
-
-        <div class="ctrl-row">
-          <span class="ctrl-label">{{ t('style.surfaceColor') }}</span>
-          <input
-            :value="style.bg_color"
-            type="color"
-            class="color-input"
-            @input="onColorInput('bg_color', $event)"
-            @change="persistStyle"
-          />
+        <div class="panel-head">
+          <div>
+            <span class="panel-kicker">{{ t('style.sectionSurface') }}</span>
+            <h2 class="panel-title">{{ t('style.bg') }}</h2>
+          </div>
         </div>
 
-        <div class="ctrl-row">
-          <span class="ctrl-label">{{ t('style.surfaceOpacity') }}</span>
+        <div class="ctrl-stack">
+          <div class="compact-field compact-field--inline">
+            <span class="ctrl-label">{{ t('style.surfaceColor') }}</span>
+            <input
+              :value="style.bg_color"
+              type="color"
+              class="color-input"
+              @input="onColorInput('bg_color', $event)"
+              @change="persistStyle"
+            />
+          </div>
+
+          <div class="ctrl-row ctrl-row--compact">
+            <span class="ctrl-label">{{ t('style.surfaceOpacity') }}</span>
+            <span class="ctrl-value">{{ Math.round(style.bg_opacity * 100) }}%</span>
+          </div>
           <input
             :value="style.bg_opacity"
             type="range"
@@ -131,11 +158,11 @@
             @input="onRangeInput('bg_opacity', $event)"
             @change="persistStyle"
           />
-          <span class="ctrl-value">{{ Math.round(style.bg_opacity * 100) }}%</span>
-        </div>
 
-        <div class="ctrl-row">
-          <span class="ctrl-label">{{ t('style.blurRadius') }}</span>
+          <div class="ctrl-row ctrl-row--compact">
+            <span class="ctrl-label">{{ t('style.blurRadius') }}</span>
+            <span class="ctrl-value">{{ style.blur_radius }}px</span>
+          </div>
           <input
             :value="style.blur_radius"
             type="range"
@@ -145,15 +172,15 @@
             @input="onRangeInput('blur_radius', $event)"
             @change="persistStyle"
           />
-          <span class="ctrl-value">{{ style.blur_radius }}px</span>
-        </div>
 
-        <div v-if="style.blur_radius > 0" class="perf-note">
-          {{ t('style.blurWarning') }}
-        </div>
+          <div v-if="style.blur_radius > 0" class="perf-note">
+            {{ t('style.blurWarning') }}
+          </div>
 
-        <div class="ctrl-row">
-          <span class="ctrl-label">{{ t('style.borderRadius') }}</span>
+          <div class="ctrl-row ctrl-row--compact">
+            <span class="ctrl-label">{{ t('style.borderRadius') }}</span>
+            <span class="ctrl-value">{{ style.border_radius }}px</span>
+          </div>
           <input
             :value="style.border_radius"
             type="range"
@@ -163,14 +190,16 @@
             @input="onRangeInput('border_radius', $event)"
             @change="persistStyle"
           />
-          <span class="ctrl-value">{{ style.border_radius }}px</span>
         </div>
       </article>
 
-      <!-- Window Controls -->
       <article class="panel-card">
-        <span class="panel-kicker">{{ t('style.sectionWindow') }}</span>
-        <h2 class="panel-title">{{ t('style.window') }}</h2>
+        <div class="panel-head">
+          <div>
+            <span class="panel-kicker">{{ t('style.sectionWindow') }}</span>
+            <h2 class="panel-title">{{ t('style.window') }}</h2>
+          </div>
+        </div>
 
         <div class="field">
           <label class="field-label">{{ t('style.recentLines') }}</label>
@@ -182,40 +211,64 @@
           </select>
         </div>
 
-        <div class="toggle-row">
-          <span class="toggle-label">{{ t('style.showPreviousLine') }}</span>
-          <button
-            class="toggle-switch"
-            :class="{ active: style.show_prev }"
-            :aria-pressed="style.show_prev"
-            @click="onToggleChange('show_prev')"
-          >
-            <span class="toggle-thumb" />
-          </button>
+        <div class="field-grid">
+          <div class="field">
+            <label class="field-label">{{ t('style.activeSourceRows') }}</label>
+            <select :value="style.active_source_rows" class="control-select" @change="onActiveRowChange('active_source_rows', $event)">
+              <option :value="1">1</option>
+              <option :value="2">2</option>
+              <option :value="3">3</option>
+              <option :value="4">4</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="field-label">{{ t('style.activeTranslationRows') }}</label>
+            <select :value="style.active_translation_rows" class="control-select" @change="onActiveRowChange('active_translation_rows', $event)">
+              <option :value="0">0</option>
+              <option :value="1">1</option>
+              <option :value="2">2</option>
+              <option :value="3">3</option>
+            </select>
+          </div>
         </div>
 
-        <div class="toggle-row">
-          <span class="toggle-label">{{ t('style.showTranslation') }}</span>
-          <button
-            class="toggle-switch"
-            :class="{ active: style.show_translation }"
-            :aria-pressed="style.show_translation"
-            @click="onToggleChange('show_translation')"
-          >
-            <span class="toggle-thumb" />
-          </button>
-        </div>
+        <div class="toggle-list">
+          <div class="toggle-row">
+            <span class="toggle-label">{{ t('style.showPreviousLine') }}</span>
+            <button
+              class="toggle-switch"
+              :class="{ active: style.show_prev }"
+              :aria-pressed="style.show_prev"
+              @click="onToggleChange('show_prev')"
+            >
+              <span class="toggle-thumb" />
+            </button>
+          </div>
 
-        <div class="toggle-row">
-          <span class="toggle-label">{{ t('style.wrapLongCaption') }}</span>
-          <button
-            class="toggle-switch"
-            :class="{ active: style.line_break }"
-            :aria-pressed="style.line_break"
-            @click="onToggleChange('line_break')"
-          >
-            <span class="toggle-thumb" />
-          </button>
+          <div class="toggle-row">
+            <span class="toggle-label">{{ t('style.showTranslation') }}</span>
+            <button
+              class="toggle-switch"
+              :class="{ active: style.show_translation }"
+              :aria-pressed="style.show_translation"
+              @click="onToggleChange('show_translation')"
+            >
+              <span class="toggle-thumb" />
+            </button>
+          </div>
+
+          <div class="toggle-row">
+            <span class="toggle-label">{{ t('style.wrapLongCaption') }}</span>
+            <button
+              class="toggle-switch"
+              :class="{ active: style.line_break }"
+              :aria-pressed="style.line_break"
+              @click="onToggleChange('line_break')"
+            >
+              <span class="toggle-thumb" />
+            </button>
+          </div>
         </div>
       </article>
     </section>
@@ -228,6 +281,8 @@ import { computed } from 'vue'
 import { useI18n } from '../../i18n'
 import { useConfigStore } from '../../stores/config'
 import type { CaptionStyle } from '../../types'
+import { DEFAULT_CAPTION_STYLE } from '../../types'
+import M3Icon from '../icons/M3Icon.vue'
 
 const configStore = useConfigStore()
 const { t } = useI18n()
@@ -239,6 +294,8 @@ type NumericStyleKey =
   | 'bg_opacity'
   | 'blur_radius'
   | 'border_radius'
+  | 'active_source_rows'
+  | 'active_translation_rows'
 
 type ColorStyleKey = 'text_color' | 'trans_color' | 'bg_color'
 type ToggleStyleKey = 'show_prev' | 'show_translation' | 'line_break'
@@ -249,6 +306,11 @@ function previewStyle(stylePatch: Partial<CaptionStyle>) {
 
 function persistStyle() {
   return configStore.save()
+}
+
+async function resetStyle() {
+  await previewStyle({ ...DEFAULT_CAPTION_STYLE })
+  await persistStyle()
 }
 
 function onRangeInput(key: NumericStyleKey, event: Event) {
@@ -264,6 +326,12 @@ function onColorInput(key: ColorStyleKey, event: Event) {
 async function onLineCountChange(event: Event) {
   const select = event.target as HTMLSelectElement
   await previewStyle({ line_count: Number(select.value) })
+  await persistStyle()
+}
+
+async function onActiveRowChange(key: 'active_source_rows' | 'active_translation_rows', event: Event) {
+  const select = event.target as HTMLSelectElement
+  await previewStyle({ [key]: Number(select.value) } as Partial<CaptionStyle>)
   await persistStyle()
 }
 
@@ -351,10 +419,11 @@ const previewEntries = computed(() => {
 })
 
 function hexToRgb(hex: string) {
+  if (hex.length !== 7) return '0,0,0'
   const r = Number.parseInt(hex.slice(1, 3), 16)
   const g = Number.parseInt(hex.slice(3, 5), 16)
   const b = Number.parseInt(hex.slice(5, 7), 16)
-
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return '0,0,0'
   return `${r},${g},${b}`
 }
 </script>
@@ -363,19 +432,16 @@ function hexToRgb(hex: string) {
 .studio-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-4);
 }
 
-/* ── Preview Surface ── */
-.preview-surface {
-  padding: var(--space-5);
-  border-radius: var(--radius-xl);
-  background: var(--md-sys-color-surface-container);
-  border: 1px solid var(--md-sys-color-outline-variant);
-}
-
-.preview-header {
-  margin-bottom: var(--space-5);
+.page-header,
+.preview-header,
+.panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
 .eyebrow,
@@ -389,12 +455,42 @@ function hexToRgb(hex: string) {
   margin-bottom: var(--space-1);
 }
 
-.preview-title,
+.page-title,
 .panel-title {
   margin: 0;
-  font-size: var(--text-xl);
-  font-weight: 600;
   color: var(--md-sys-color-on-surface);
+}
+
+.page-title {
+  font-size: clamp(28px, 3vw, 34px);
+  line-height: 1.05;
+  font-weight: 700;
+}
+
+.preview-surface {
+  padding: var(--space-5);
+  border-radius: 22px;
+  background: var(--panel-strong);
+  border: 1px solid var(--line);
+  box-shadow: var(--elevation-1);
+}
+
+.preview-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.preview-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.68);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: var(--text-xs);
+  font-weight: 700;
 }
 
 .preview-stage {
@@ -402,12 +498,12 @@ function hexToRgb(hex: string) {
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  border-radius: var(--radius-lg);
+  border-radius: 18px;
   min-height: 280px;
   padding: var(--space-6);
   background:
-    radial-gradient(circle at top right, rgba(255, 219, 175, 0.55), transparent 28%),
-    linear-gradient(160deg, #c0d0df 0%, #95a8bb 100%);
+    radial-gradient(circle at top right, rgba(255, 228, 229, 0.56), transparent 26%),
+    linear-gradient(160deg, #d8e0ea 0%, #b8c8d8 100%);
 }
 
 .stage-shell {
@@ -491,7 +587,6 @@ function hexToRgb(hex: string) {
   direction: ltr;
 }
 
-/* ── Controls Grid ── */
 .controls-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -502,43 +597,74 @@ function hexToRgb(hex: string) {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-5);
-  border-radius: var(--radius-xl);
-  background: var(--md-sys-color-surface-container);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  padding: 22px;
+  border-radius: 22px;
+  background: var(--panel-strong);
+  border: 1px solid var(--line);
+  box-shadow: var(--elevation-1);
 }
 
-/* ── Range & Color Controls ── */
+.ctrl-stack,
+.toggle-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
 .ctrl-row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
 }
 
-.ctrl-label {
-  min-width: 82px;
+.ctrl-row--compact {
+  justify-content: space-between;
+}
+
+.ctrl-label,
+.toggle-label,
+.field-label {
   font-size: var(--text-sm);
   color: var(--md-sys-color-on-surface-variant);
+  font-weight: 700;
 }
 
 .ctrl-value {
   min-width: 64px;
   text-align: right;
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--md-sys-color-primary);
 }
 
 .range-input {
-  flex: 1;
+  width: 100%;
   accent-color: var(--md-sys-color-primary);
+}
+
+.compact-pair-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.compact-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.compact-field--inline {
+  align-items: center;
+  justify-content: space-between;
+  flex-direction: row;
 }
 
 .color-input {
   width: 40px;
   height: 40px;
   border: none;
-  border-radius: var(--radius-md);
+  border-radius: 14px;
   cursor: pointer;
   background: transparent;
   padding: 0;
@@ -550,39 +676,31 @@ function hexToRgb(hex: string) {
 
 .color-input::-webkit-color-swatch {
   border: 2px solid var(--md-sys-color-outline-variant);
-  border-radius: var(--radius-md);
+  border-radius: 14px;
 }
 
-/* ── Toggle Switch ── */
 .toggle-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-}
-
-.toggle-label {
-  font-size: var(--text-sm);
-  color: var(--md-sys-color-on-surface);
+  min-height: 42px;
+  padding: 0 2px;
 }
 
 .toggle-switch {
   position: relative;
-  width: 52px;
+  width: 54px;
   height: 32px;
   border: none;
   border-radius: 999px;
-  background: var(--md-sys-color-surface-variant);
+  background: rgba(100, 77, 79, 0.16);
   cursor: pointer;
   transition: background 0.2s ease;
 }
 
-.toggle-switch:hover {
-  background: color-mix(in srgb, var(--md-sys-color-surface-variant) 90%, var(--md-sys-color-on-surface));
-}
-
 .toggle-switch.active {
-  background: var(--md-sys-color-primary);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 72%, white);
 }
 
 .toggle-thumb {
@@ -592,33 +710,26 @@ function hexToRgb(hex: string) {
   width: 24px;
   height: 24px;
   border-radius: 999px;
-  background: var(--md-sys-color-outline);
-  transition: transform 0.2s ease, background 0.2s ease;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgba(49, 24, 27, 0.16);
+  transition: transform 0.2s ease;
 }
 
 .toggle-switch.active .toggle-thumb {
-  transform: translateX(20px);
-  background: var(--md-sys-color-on-primary);
+  transform: translateX(22px);
 }
 
-/* ── Form Controls ── */
 .field {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
-.field-label {
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--md-sys-color-on-surface-variant);
-}
-
 .control-select {
   min-height: var(--input-h-md);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--md-sys-color-outline);
-  background: var(--md-sys-color-surface);
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.72);
   color: var(--md-sys-color-on-surface);
   padding: 0 var(--input-px);
   font-size: var(--text-md);
@@ -627,25 +738,40 @@ function hexToRgb(hex: string) {
 }
 
 .control-select:hover {
-  border-color: var(--md-sys-color-on-surface);
+  border-color: var(--md-sys-color-outline);
 }
 
 .control-select:focus {
-  outline: 2px solid var(--md-sys-color-primary);
-  outline-offset: 2px;
+  outline: 2px solid color-mix(in srgb, var(--md-sys-color-primary) 32%, transparent);
+  outline-offset: 1px;
 }
 
-/* ── Perf Note ── */
 .perf-note {
   padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
+  border-radius: 14px;
   background: var(--md-sys-color-tertiary-container);
   color: var(--md-sys-color-on-tertiary-container);
   font-size: var(--text-xs);
   line-height: 1.6;
 }
 
-/* ── Responsive ── */
+.btn-outlined {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.5);
+  color: var(--md-sys-color-primary);
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+}
+
 @media (max-width: 1080px) {
   .controls-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -653,16 +779,18 @@ function hexToRgb(hex: string) {
 }
 
 @media (max-width: 720px) {
-  .controls-grid {
+  .page-header,
+  .preview-header,
+  .panel-head,
+  .compact-field--inline,
+  .toggle-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .controls-grid,
+  .compact-pair-grid {
     grid-template-columns: 1fr;
-  }
-
-  .ctrl-row {
-    flex-wrap: wrap;
-  }
-
-  .ctrl-label {
-    width: 100%;
   }
 }
 </style>

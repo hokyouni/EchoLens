@@ -2,7 +2,6 @@
   <div class="app-layout" v-bind="$attrs">
     <SidebarNav />
 
-    <!-- Bottom nav for narrow viewports -->
     <nav class="bottom-nav" aria-label="Main navigation">
       <RouterLink
         v-for="item in bottomNavItems"
@@ -11,7 +10,7 @@
         exact-active-class="is-active"
         class="bottom-nav-item"
       >
-        <span class="bottom-nav-icon"><M3Icon :name="item.icon" :size="24" /></span>
+        <span class="bottom-nav-icon"><M3Icon :name="item.icon" :size="20" /></span>
         <span class="bottom-nav-label">{{ item.label }}</span>
       </RouterLink>
     </nav>
@@ -46,14 +45,14 @@ const bottomNavItems = computed(() => [
 <style scoped>
 .app-layout {
   display: grid;
-  grid-template-columns: 80px minmax(0, 1fr);
+  grid-template-columns: 148px minmax(0, 1fr);
   grid-template-rows: 1fr;
   width: 100%;
   height: 100%;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--md-sys-color-surface);
+  background: var(--shell-bg);
   color: var(--md-sys-color-on-surface);
   font-family: var(--font-ui);
   font-size: var(--text-md);
@@ -64,7 +63,20 @@ const bottomNavItems = computed(() => [
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--md-sys-color-background);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24), transparent 112px),
+    transparent;
+}
+
+.main-shell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at top right, color-mix(in srgb, var(--md-sys-color-primary-container) 42%, transparent), transparent 28%),
+    radial-gradient(circle at left bottom, rgba(118, 153, 198, 0.1), transparent 32%);
+  opacity: 0.8;
 }
 
 .main-scroll {
@@ -72,6 +84,7 @@ const bottomNavItems = computed(() => [
   height: 100%;
   overflow-x: hidden;
   overflow-y: auto;
+  padding-top: max(16px, env(titlebar-area-height, 0px));
 }
 
 .main-scroll::-webkit-scrollbar {
@@ -83,22 +96,24 @@ const bottomNavItems = computed(() => [
 }
 
 .main-scroll::-webkit-scrollbar-thumb {
-  background: color-mix(in srgb, var(--md-sys-color-outline) 40%, transparent);
+  background: color-mix(in srgb, var(--md-sys-color-outline) 34%, transparent);
   border-radius: 999px;
 }
 
 .main-scroll::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in srgb, var(--md-sys-color-outline) 60%, transparent);
+  background: color-mix(in srgb, var(--md-sys-color-outline) 52%, transparent);
 }
 
 .main-content {
   position: relative;
   min-width: 0;
   min-height: 100%;
-  padding: var(--space-5) var(--space-6);
+  width: min(100%, 1120px);
+  margin: 0 auto;
+  padding: calc(var(--space-4) + max(10px, env(titlebar-area-height, 0px))) var(--space-7) var(--space-7);
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-5);
 }
 
 :slotted(*) {
@@ -106,12 +121,11 @@ const bottomNavItems = computed(() => [
   min-width: 0;
 }
 
-/* ── Bottom NavigationBar (narrow) ── */
 .bottom-nav {
   display: none;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .app-layout {
     grid-template-columns: 1fr;
     grid-template-rows: 1fr auto;
@@ -121,9 +135,10 @@ const bottomNavItems = computed(() => [
     display: flex;
     align-items: center;
     justify-content: space-around;
-    height: 64px;
-    background: var(--md-sys-color-surface-container);
-    border-top: 1px solid var(--md-sys-color-outline-variant);
+    min-height: 72px;
+    background: color-mix(in srgb, var(--panel-strong) 94%, transparent);
+    border-top: 1px solid var(--line);
+    backdrop-filter: blur(22px);
     padding: 0 var(--space-2);
     box-sizing: border-box;
     overflow-x: auto;
@@ -134,19 +149,19 @@ const bottomNavItems = computed(() => [
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 2px;
-    min-width: 48px;
+    gap: 4px;
+    min-width: 56px;
     height: 56px;
-    border-radius: var(--radius-lg);
+    border-radius: 16px;
     text-decoration: none;
     color: var(--md-sys-color-on-surface-variant);
-    transition: background 0.15s ease, color 0.15s ease;
+    transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease;
     cursor: pointer;
     padding: 0 var(--space-2);
   }
 
   .bottom-nav-item:hover {
-    background: var(--state-hover);
+    background: rgba(255, 255, 255, 0.4);
     color: var(--md-sys-color-on-surface);
   }
 
@@ -156,40 +171,44 @@ const bottomNavItems = computed(() => [
   }
 
   .bottom-nav-item.is-active {
-    color: var(--md-sys-color-on-secondary-container);
+    color: var(--md-sys-color-primary);
   }
 
   .bottom-nav-item.is-active .bottom-nav-icon {
-    background: var(--md-sys-color-secondary-container);
-    border-radius: var(--radius-md);
+    background: var(--md-sys-color-primary-container);
+    box-shadow: 0 10px 20px rgba(182, 71, 84, 0.18);
   }
 
   .bottom-nav-icon {
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 32px;
-    height: 32px;
-    border-radius: var(--radius-md);
-    transition: background 0.15s ease;
+    width: 34px;
+    height: 34px;
+    border-radius: 12px;
+    transition: background 0.16s ease, box-shadow 0.16s ease;
   }
 
   .bottom-nav-label {
     font-size: var(--text-2xs);
-    font-weight: 600;
+    font-weight: 700;
     letter-spacing: 0.02em;
     text-align: center;
   }
 
   .main-content {
-    padding: var(--space-4) var(--space-4);
+    width: 100%;
+    padding: var(--space-4) var(--space-4) calc(var(--space-6) + 8px);
   }
 }
 
-/* ── Compact (601–840px): reduce density ── */
-@media (min-width: 601px) and (max-width: 840px) {
+@media (min-width: 721px) and (max-width: 980px) {
+  .app-layout {
+    grid-template-columns: 132px minmax(0, 1fr);
+  }
+
   .main-content {
-    padding: var(--space-4) var(--space-5);
+    padding: calc(var(--space-4) + max(10px, env(titlebar-area-height, 0px))) var(--space-5) var(--space-6);
   }
 }
 </style>

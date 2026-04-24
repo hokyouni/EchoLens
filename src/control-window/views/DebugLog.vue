@@ -1,99 +1,107 @@
 <template>
   <div class="debug-page">
-    <!-- Overlay State Surface -->
-    <section class="overlay-surface">
-      <h2 class="overlay-title">{{ t('debug.overlayTitle') }}</h2>
-      <div class="overlay-grid">
-        <div class="overlay-item">
-          <span class="overlay-label">visible</span>
-          <strong class="overlay-value">{{ overlayStore.state.visible }}</strong>
-        </div>
-        <div class="overlay-item">
-          <span class="overlay-label">manual_hidden</span>
-          <strong class="overlay-value">{{ overlayStore.state.manual_hidden_this_run }}</strong>
-        </div>
-        <div class="overlay-item">
-          <span class="overlay-label">click_through</span>
-          <strong class="overlay-value">{{ overlayStore.state.click_through }}</strong>
-        </div>
-        <div class="overlay-item">
-          <span class="overlay-label">always_on_top</span>
-          <strong class="overlay-value">{{ overlayStore.state.always_on_top }}</strong>
-        </div>
-        <div class="overlay-item">
-          <span class="overlay-label">engine_starting</span>
-          <strong class="overlay-value">{{ overlayStore.state.engine_starting }}</strong>
-        </div>
-        <div class="overlay-item">
-          <span class="overlay-label">engine_running</span>
-          <strong class="overlay-value">{{ overlayStore.state.engine_running }}</strong>
-        </div>
-        <div class="overlay-item">
-          <span class="overlay-label">last_action</span>
-          <strong class="overlay-value">{{ overlayStore.state.last_action ?? 'null' }}</strong>
-        </div>
-        <div class="overlay-item">
-          <span class="overlay-label">last_error</span>
-          <strong class="overlay-value error">{{ overlayStore.state.last_error ?? 'null' }}</strong>
-        </div>
+    <section class="page-header">
+      <div>
+        <span class="eyebrow">{{ t('nav.debug') }}</span>
+        <h1 class="page-title">{{ t('debug.title') }}</h1>
       </div>
-      <div v-if="overlayStore.events.length > 0" class="overlay-events">
-        <div v-for="event in overlayStore.events" :key="`${event.ts}-${event.action}`" class="overlay-event">
-          <span class="event-time">{{ new Date(event.ts).toLocaleTimeString() }}</span>
-          <span class="event-action">{{ event.action }}</span>
-          <span v-if="event.error" class="event-error">{{ event.error }}</span>
-        </div>
+      <div class="log-actions">
+        <button class="btn-outlined" @click="debugStore.clearLogs">
+          <M3Icon name="delete" :size="18" />
+          <span>{{ t('debug.clear') }}</span>
+        </button>
+        <button class="btn-tonal" @click="copyAll">
+          <M3Icon name="content_copy" :size="18" />
+          <span>{{ t('debug.copyAll') }}</span>
+        </button>
       </div>
     </section>
 
-    <!-- Debug Log Surface -->
-    <section class="log-surface">
-      <header class="log-header">
-        <h1 class="log-title">{{ t('debug.title') }}</h1>
-        <div class="log-filters">
-          <button
-            v-for="level in LEVELS"
-            :key="level"
-            class="filter-btn"
-            :class="{ active: levelFilter === level }"
-            @click="levelFilter = level"
+    <section class="debug-grid">
+      <section class="overlay-surface">
+        <div class="panel-head">
+          <h2 class="panel-title">{{ t('debug.overlayTitle') }}</h2>
+        </div>
+        <div class="overlay-grid">
+          <div class="overlay-item">
+            <span class="overlay-label">visible</span>
+            <strong class="overlay-value">{{ overlayStore.state.visible }}</strong>
+          </div>
+          <div class="overlay-item">
+            <span class="overlay-label">manual_hidden</span>
+            <strong class="overlay-value">{{ overlayStore.state.manual_hidden_this_run }}</strong>
+          </div>
+          <div class="overlay-item">
+            <span class="overlay-label">click_through</span>
+            <strong class="overlay-value">{{ overlayStore.state.click_through }}</strong>
+          </div>
+          <div class="overlay-item">
+            <span class="overlay-label">always_on_top</span>
+            <strong class="overlay-value">{{ overlayStore.state.always_on_top }}</strong>
+          </div>
+          <div class="overlay-item">
+            <span class="overlay-label">engine_starting</span>
+            <strong class="overlay-value">{{ overlayStore.state.engine_starting }}</strong>
+          </div>
+          <div class="overlay-item">
+            <span class="overlay-label">engine_running</span>
+            <strong class="overlay-value">{{ overlayStore.state.engine_running }}</strong>
+          </div>
+          <div class="overlay-item">
+            <span class="overlay-label">last_action</span>
+            <strong class="overlay-value">{{ overlayStore.state.last_action ?? 'null' }}</strong>
+          </div>
+          <div class="overlay-item">
+            <span class="overlay-label">last_error</span>
+            <strong class="overlay-value error">{{ overlayStore.state.last_error ?? 'null' }}</strong>
+          </div>
+        </div>
+        <div v-if="overlayStore.events.length > 0" class="overlay-events">
+          <div v-for="event in overlayStore.events" :key="`${event.ts}-${event.action}`" class="overlay-event">
+            <span class="event-time">{{ new Date(event.ts).toLocaleTimeString() }}</span>
+            <span class="event-action">{{ event.action }}</span>
+            <span v-if="event.error" class="event-error">{{ event.error }}</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="log-surface">
+        <header class="log-header">
+          <div class="log-filters">
+            <button
+              v-for="level in LEVELS"
+              :key="level"
+              class="filter-btn"
+              :class="{ active: levelFilter === level }"
+              @click="levelFilter = level"
+            >
+              {{ level === 'all' ? t('debug.all') : level }}
+            </button>
+          </div>
+        </header>
+        <div class="log-body">
+          <div v-if="filteredLogs.length === 0" class="log-empty">
+            <M3Icon name="terminal" :size="48" />
+            <p>{{ t('debug.empty') || 'No debug logs yet.' }}</p>
+          </div>
+          <div
+            v-for="(log, i) in filteredLogs"
+            :key="i"
+            class="log-entry"
+            :class="`log-${log.level}`"
           >
-            {{ level === 'all' ? t('debug.all') : level }}
-          </button>
+            <span class="log-time">{{ log.time }}</span>
+            <span class="log-level">[{{ log.level }}]</span>
+            <span class="log-msg">{{ log.msg }}</span>
+          </div>
         </div>
-        <div class="log-actions">
-          <button class="btn-outlined" @click="debugStore.clearLogs">
-            <M3Icon name="delete" :size="18" />
-            <span>{{ t('debug.clear') }}</span>
-          </button>
-          <button class="btn-tonal" @click="copyAll">
-            <M3Icon name="content_copy" :size="18" />
-            <span>{{ t('debug.copyAll') }}</span>
-          </button>
-        </div>
-      </header>
-      <div class="log-body">
-        <div v-if="filteredLogs.length === 0" class="log-empty">
-          <M3Icon name="terminal" :size="48" />
-          <p>{{ t('debug.empty') || 'No debug logs yet.' }}</p>
-        </div>
-        <div
-          v-for="(log, i) in filteredLogs"
-          :key="i"
-          class="log-entry"
-          :class="`log-${log.level}`"
-        >
-          <span class="log-time">{{ log.time }}</span>
-          <span class="log-level">[{{ log.level }}]</span>
-          <span class="log-msg">{{ log.msg }}</span>
-        </div>
-      </div>
+      </section>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useDebugStore } from '../../stores/debug'
 import { useI18n } from '../../i18n'
 import { useOverlayStore } from '../../stores/overlay'
@@ -102,6 +110,10 @@ import M3Icon from '../icons/M3Icon.vue'
 const debugStore = useDebugStore()
 const overlayStore = useOverlayStore()
 const { t } = useI18n()
+
+function isTauriRuntimeAvailable() {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+}
 
 type LevelFilter = 'all' | 'info' | 'warn' | 'error'
 const LEVELS: LevelFilter[] = ['all', 'info', 'warn', 'error']
@@ -121,10 +133,14 @@ function copyAll() {
   const text = filteredLogs.value
     .map((l) => `[${l.level}] ${new Date(l.ts).toISOString()}: ${l.msg}`)
     .join('\n')
-  navigator.clipboard.writeText(text)
+  navigator.clipboard.writeText(text).catch(() => {})
 }
 
 onMounted(() => {
+  if (!isTauriRuntimeAvailable()) {
+    return
+  }
+
   debugStore.init()
 })
 </script>
@@ -137,58 +153,105 @@ onMounted(() => {
   gap: var(--space-4);
 }
 
-/* ── Overlay State Surface ── */
-.overlay-surface {
+.page-header {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border-radius: var(--radius-xl);
-  background: var(--md-sys-color-surface-container);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
 }
 
-.overlay-title {
+.eyebrow {
+  display: block;
+  margin-bottom: 6px;
+  font-size: var(--text-2xs);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.page-title,
+.panel-title {
   margin: 0;
-  font-size: var(--text-md);
-  font-weight: 600;
   color: var(--md-sys-color-on-surface);
+}
+
+.page-title {
+  font-size: clamp(28px, 3vw, 34px);
+  line-height: 1.05;
+  font-weight: 700;
+}
+
+.debug-grid {
+  display: grid;
+  grid-template-columns: minmax(300px, 0.72fr) minmax(0, 1.28fr);
+  gap: var(--space-4);
+  min-height: 0;
+  flex: 1;
+}
+
+.overlay-surface,
+.log-surface {
+  display: flex;
+  flex-direction: column;
+  border-radius: 22px;
+  background: var(--panel-strong);
+  border: 1px solid var(--line);
+  box-shadow: var(--elevation-1);
+}
+
+.overlay-surface {
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .overlay-grid {
   display: grid;
-  gap: var(--space-2);
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(128px, 1fr));
 }
 
 .overlay-item {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.5);
 }
 
-.overlay-label {
+.overlay-label,
+.event-time,
+.log-time {
   font-size: var(--text-xs);
   color: var(--md-sys-color-on-surface-variant);
 }
 
 .overlay-value {
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--md-sys-color-on-surface);
   font-family: var(--font-mono);
 }
 
-.overlay-value.error {
+.overlay-value.error,
+.event-error,
+.log-error {
   color: var(--md-sys-color-error);
 }
 
 .overlay-events {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--md-sys-color-outline-variant);
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
   font-family: var(--font-mono);
   font-size: var(--text-xs);
 }
@@ -196,95 +259,52 @@ onMounted(() => {
 .overlay-event {
   display: flex;
   gap: var(--space-2);
-  color: var(--md-sys-color-on-surface-variant);
-}
-
-.event-time {
-  color: var(--md-sys-color-outline);
+  flex-wrap: wrap;
 }
 
 .event-action {
   color: var(--md-sys-color-primary);
 }
 
-.event-error {
-  color: var(--md-sys-color-error);
-}
-
-/* ── Log Surface ── */
-.log-surface {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: var(--radius-xl);
-  background: var(--md-sys-color-surface-container);
-  border: 1px solid var(--md-sys-color-outline-variant);
-}
-
 .log-header {
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--line);
 }
 
-.log-title {
-  margin: 0;
-  font-size: var(--text-md);
-  font-weight: 600;
-  color: var(--md-sys-color-on-surface);
-}
-
-.log-filters {
-  display: flex;
-  gap: var(--space-1);
-  flex: 1;
-}
-
-.filter-btn {
-  padding: var(--space-1) var(--space-3);
-  border-radius: 999px;
-  border: 1px solid var(--md-sys-color-outline-variant);
-  background: transparent;
-  color: var(--md-sys-color-on-surface-variant);
-  cursor: pointer;
-  font-size: var(--text-xs);
-  font-family: inherit;
-  text-transform: capitalize;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-
-.filter-btn:hover {
-  background: var(--state-hover);
-}
-
-.filter-btn.active {
-  background: var(--md-sys-color-primary);
-  border-color: transparent;
-  color: var(--md-sys-color-on-primary);
-}
-
+.log-filters,
 .log-actions {
   display: flex;
   gap: var(--space-2);
+  flex-wrap: wrap;
 }
 
+.filter-btn,
 .btn-tonal,
 .btn-outlined {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: var(--btn-h-sm);
-  padding: 0 var(--btn-px-sm);
-  border-radius: var(--radius-md);
+  min-height: 38px;
+  padding: 0 14px;
+  border-radius: 14px;
   border: none;
   font-family: inherit;
-  font-size: var(--text-xs);
-  font-weight: 600;
+  font-size: var(--text-sm);
+  font-weight: 700;
   cursor: pointer;
-  transition: background 0.15s ease;
+}
+
+.filter-btn {
+  background: rgba(255, 255, 255, 0.52);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.filter-btn.active {
+  background: color-mix(in srgb, var(--md-sys-color-primary-container) 72%, white);
+  color: var(--md-sys-color-primary);
 }
 
 .btn-tonal {
@@ -293,13 +313,9 @@ onMounted(() => {
 }
 
 .btn-outlined {
-  background: transparent;
-  border: 1px solid var(--md-sys-color-outline);
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--line-strong);
   color: var(--md-sys-color-primary);
-}
-
-.btn-outlined:hover {
-  background: var(--state-hover);
 }
 
 .log-body {
@@ -307,8 +323,7 @@ onMounted(() => {
   overflow-y: auto;
   font-family: var(--font-mono);
   font-size: var(--text-xs);
-  background: var(--md-sys-color-surface-container-highest);
-  padding: var(--space-3);
+  padding: var(--space-4) var(--space-5);
 }
 
 .log-empty {
@@ -326,23 +341,18 @@ onMounted(() => {
 }
 
 .log-entry {
-  padding: var(--space-1) 0;
+  padding: 10px 0;
   display: flex;
   gap: var(--space-2);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 72%, transparent);
 }
 
 .log-info { color: var(--md-sys-color-on-surface-variant); }
 .log-warn { color: var(--md-sys-color-tertiary); }
-.log-error { color: var(--md-sys-color-error); }
-
-.log-time {
-  color: var(--md-sys-color-outline);
-  flex-shrink: 0;
-}
 
 .log-level {
   flex-shrink: 0;
-  width: 50px;
+  width: 56px;
 }
 
 .log-msg {
@@ -350,15 +360,16 @@ onMounted(() => {
   word-break: break-word;
 }
 
-/* ── Responsive ── */
-@media (max-width: 840px) {
-  .log-header {
-    flex-wrap: wrap;
+@media (max-width: 980px) {
+  .debug-grid {
+    grid-template-columns: 1fr;
   }
+}
 
-  .log-actions {
-    width: 100%;
-    justify-content: flex-end;
+@media (max-width: 720px) {
+  .page-header {
+    flex-direction: column;
+    align-items: flex-start;
   }
 }
 </style>

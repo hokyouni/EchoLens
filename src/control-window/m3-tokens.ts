@@ -5,7 +5,8 @@ import {
 } from '@material/material-color-utilities'
 
 const STORAGE_KEY = 'echolens-theme'
-const DEFAULT_SEED = '#c86433' // matches existing --accent warm orange
+const THEME_EVENT = 'echolens-theme-change'
+export const DEFAULT_THEME_SEED = '#c86433' // matches existing --accent warm orange
 
 interface ThemeState {
   seed: string
@@ -18,14 +19,14 @@ function loadState(): ThemeState {
     if (raw) {
       const parsed = JSON.parse(raw)
       return {
-        seed: typeof parsed.seed === 'string' ? parsed.seed : DEFAULT_SEED,
+        seed: typeof parsed.seed === 'string' ? parsed.seed : DEFAULT_THEME_SEED,
         dark: parsed.dark === true,
       }
     }
   } catch {
     // ignore corrupt storage
   }
-  return { seed: DEFAULT_SEED, dark: false }
+  return { seed: DEFAULT_THEME_SEED, dark: false }
 }
 
 function saveState(state: ThemeState): void {
@@ -36,6 +37,10 @@ function saveState(state: ThemeState): void {
   }
 }
 
+function notifyThemeChange(state: ThemeState): void {
+  window.dispatchEvent(new CustomEvent<ThemeState>(THEME_EVENT, { detail: state }))
+}
+
 let currentState = loadState()
 
 /**
@@ -44,21 +49,26 @@ let currentState = loadState()
  */
 export function applyThemeToRoot(seed: string = currentState.seed, dark: boolean = currentState.dark): void {
   const target = document.getElementById('control-app')
-  if (!target) return
 
+  let resolvedSeed = seed
   let argb: number
   try {
     argb = argbFromHex(seed)
   } catch {
-    argb = argbFromHex(DEFAULT_SEED)
+    resolvedSeed = DEFAULT_THEME_SEED
+    argb = argbFromHex(DEFAULT_THEME_SEED)
   }
 
-  const theme = themeFromSourceColor(argb)
-  m3ApplyTheme(theme, { target, dark })
+  if (target) {
+    const theme = themeFromSourceColor(argb)
+    m3ApplyTheme(theme, { target, dark })
+    target.classList.toggle('dark', dark)
+  }
 
-  // Persist user's choice
-  currentState = { seed, dark }
+  // Persist user's choice even if the root is not mounted yet.
+  currentState = { seed: resolvedSeed, dark }
   saveState(currentState)
+  notifyThemeChange(currentState)
 }
 
 /**
@@ -66,6 +76,18 @@ export function applyThemeToRoot(seed: string = currentState.seed, dark: boolean
  */
 export function getThemeState(): ThemeState {
   return { ...currentState }
+}
+
+export function onThemeChange(listener: (state: ThemeState) => void): () => void {
+  const handleThemeChange = (event: Event) => {
+    listener((event as CustomEvent<ThemeState>).detail)
+  }
+
+  window.addEventListener(THEME_EVENT, handleThemeChange)
+
+  return () => {
+    window.removeEventListener(THEME_EVENT, handleThemeChange)
+  }
 }
 
 /**

@@ -1,18 +1,22 @@
 <template>
   <div class="advanced-page">
-    <!-- Hero Card -->
-    <section class="hero-surface">
-      <span class="eyebrow">{{ t('settings.advanced') }}</span>
-      <h1 class="hero-title">{{ t('advancedView.heroTitle') }}</h1>
-      <p class="hero-subtitle">{{ t('advancedView.heroDescription') }}</p>
+    <section class="page-header">
+      <div>
+        <span class="eyebrow">{{ t('settings.advanced') }}</span>
+        <h1 class="page-title">{{ t('advancedView.heroTitle') }}</h1>
+        <p class="page-subtitle">{{ t('advancedView.heroDescription') }}</p>
+      </div>
     </section>
 
-    <!-- Settings Grid -->
     <section class="settings-grid">
-      <!-- Stream Settings Card -->
-      <article class="panel-card">
-        <span class="panel-kicker">{{ t('advancedView.stream') }}</span>
-        <h2 class="panel-title">{{ t('settings.chunkMs') }}</h2>
+      <article class="panel-card panel-card--wide">
+        <div class="panel-head">
+          <div>
+            <span class="panel-kicker">{{ t('advancedView.stream') }}</span>
+            <h2 class="panel-title">{{ t('settings.chunkMs') }}</h2>
+          </div>
+          <span class="panel-value">{{ configStore.config.chunk_ms }}ms</span>
+        </div>
 
         <div class="range-row">
           <span class="range-label">{{ t('settings.chunkMs') }}</span>
@@ -25,15 +29,17 @@
             step="50"
             @change="configStore.save()"
           />
-          <span class="range-value">{{ configStore.config.chunk_ms }}ms</span>
         </div>
         <p class="panel-note">{{ t('advancedView.chunkDescription') }}</p>
       </article>
 
-      <!-- VAD Filter Card -->
       <article class="panel-card">
-        <span class="panel-kicker">{{ t('advancedView.filter') }}</span>
-        <h2 class="panel-title">{{ t('settings.vad') }}</h2>
+        <div class="panel-head">
+          <div>
+            <span class="panel-kicker">{{ t('advancedView.filter') }}</span>
+            <h2 class="panel-title">{{ t('settings.vad') }}</h2>
+          </div>
+        </div>
 
         <div class="toggle-row">
           <span class="toggle-label">{{ t('advancedView.vadDescription') }}</span>
@@ -48,10 +54,13 @@
         </div>
       </article>
 
-      <!-- macOS Backend Card -->
       <article v-if="isMacos" class="panel-card">
-        <span class="panel-kicker">{{ t('advancedView.macos') }}</span>
-        <h2 class="panel-title">{{ t('settings.macBackend') }}</h2>
+        <div class="panel-head">
+          <div>
+            <span class="panel-kicker">{{ t('advancedView.macos') }}</span>
+            <h2 class="panel-title">{{ t('settings.macBackend') }}</h2>
+          </div>
+        </div>
 
         <div class="field">
           <label class="field-label">{{ t('advancedView.audioBackend') }}</label>
@@ -62,94 +71,185 @@
         </div>
         <p class="panel-note">{{ t('advancedView.macDescription') }}</p>
       </article>
+
+      <article class="panel-card panel-card--wide">
+        <div class="panel-head">
+          <div>
+            <span class="panel-kicker">{{ t('advancedView.adaptiveTitle') }}</span>
+            <h2 class="panel-title">{{ t('advancedView.adaptiveTitle') }}</h2>
+          </div>
+          <span class="latency-badge" :class="latencyBadgeClass">{{ latencyLabel }}</span>
+        </div>
+
+        <div class="toggle-row">
+          <span class="toggle-label">{{ t('advancedView.adaptiveDescription') }}</span>
+          <button
+            class="toggle-switch"
+            :class="{ active: adaptiveStore.enabled }"
+            :aria-pressed="adaptiveStore.enabled"
+            @click="toggleAdaptive()"
+          >
+            <span class="toggle-thumb" />
+          </button>
+        </div>
+      </article>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
+import { computed, onUnmounted, ref } from 'vue'
+import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { useI18n } from '../../i18n'
+import { useAdaptiveStore } from '../../stores/adaptive'
 import { useConfigStore } from '../../stores/config'
+import type { LatencyMetrics } from '../../types'
 
 const configStore = useConfigStore()
+const adaptiveStore = useAdaptiveStore()
 const { t } = useI18n()
 const isMacos = navigator.platform.toLowerCase().includes('mac')
+
+const latencyQuality = ref<string | null>(null)
 
 function toggleVad() {
   configStore.config.vad_enabled = !configStore.config.vad_enabled
   void configStore.save()
 }
+
+function toggleAdaptive() {
+  adaptiveStore.enabled = !adaptiveStore.enabled
+}
+
+const latencyLabel = computed(() => {
+  const q = latencyQuality.value
+  if (!q) return t('advancedView.latencyNoData')
+  const map: Record<string, string> = {
+    excellent: t('advancedView.latencyExcellent'),
+    good: t('advancedView.latencyGood'),
+    degraded: t('advancedView.latencyDegraded'),
+    poor: t('advancedView.latencyPoor'),
+  }
+  return map[q] ?? t('advancedView.latencyNoData')
+})
+
+const latencyBadgeClass = computed(() => {
+  const q = latencyQuality.value
+  if (!q) return 'latency-badge--none'
+  return `latency-badge--${q}`
+})
+
+let unlisten: UnlistenFn | null = null
+listen<LatencyMetrics>('latency:metrics', (event) => {
+  latencyQuality.value = event.payload.quality
+}).then((fn) => { unlisten = fn })
+
+onUnmounted(() => {
+  unlisten?.()
+})
 </script>
 
 <style scoped>
 .advanced-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-4);
 }
 
-/* ── Hero Surface ── */
-.hero-surface {
-  padding: var(--space-6);
-  border-radius: var(--radius-xl);
-  background: var(--md-sys-color-surface-container);
-  border: 1px solid var(--md-sys-color-outline-variant);
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
 }
 
 .eyebrow,
 .panel-kicker {
   display: block;
+  margin-bottom: 6px;
   font-size: var(--text-2xs);
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--md-sys-color-on-surface-variant);
-  margin-bottom: var(--space-1);
 }
 
-.hero-title,
+.page-title,
 .panel-title {
-  margin: 0 0 var(--space-1);
-  font-size: var(--text-xl);
-  font-weight: 600;
+  margin: 0;
   color: var(--md-sys-color-on-surface);
 }
 
-.hero-subtitle,
-.panel-note {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--md-sys-color-on-surface-variant);
-  line-height: 1.6;
+.page-title {
+  font-size: clamp(28px, 3vw, 34px);
+  line-height: 1.05;
+  font-weight: 700;
 }
 
-/* ── Settings Grid ── */
+.page-subtitle,
+.panel-note {
+  margin: 8px 0 0;
+  font-size: var(--text-sm);
+  line-height: 1.65;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
 .settings-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-4);
 }
 
 .panel-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-4);
   padding: var(--space-5);
-  border-radius: var(--radius-xl);
-  background: var(--md-sys-color-surface-container);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 22px;
+  background: var(--panel-strong);
+  border: 1px solid var(--line);
+  box-shadow: var(--elevation-1);
 }
 
-/* ── Range Controls ── */
+.panel-card--wide {
+  grid-column: span 2;
+}
+
+.panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.panel-value {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--md-sys-color-primary-container) 72%, white);
+  color: var(--md-sys-color-primary);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+
 .range-row {
   display: flex;
   align-items: center;
   gap: var(--space-3);
 }
 
-.range-label {
-  min-width: 80px;
+.range-label,
+.toggle-label,
+.field-label {
   font-size: var(--text-sm);
+  font-weight: 700;
   color: var(--md-sys-color-on-surface-variant);
+}
+
+.range-label {
+  min-width: 92px;
 }
 
 .range-input {
@@ -157,15 +257,6 @@ function toggleVad() {
   accent-color: var(--md-sys-color-primary);
 }
 
-.range-value {
-  min-width: 72px;
-  text-align: right;
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--md-sys-color-primary);
-}
-
-/* ── Toggle Switch ── */
 .toggle-row {
   display: flex;
   align-items: center;
@@ -173,28 +264,19 @@ function toggleVad() {
   gap: var(--space-3);
 }
 
-.toggle-label {
-  font-size: var(--text-sm);
-  color: var(--md-sys-color-on-surface);
-}
-
 .toggle-switch {
   position: relative;
-  width: 52px;
+  width: 54px;
   height: 32px;
   border: none;
   border-radius: 999px;
-  background: var(--md-sys-color-surface-variant);
+  background: rgba(100, 77, 79, 0.16);
   cursor: pointer;
   transition: background 0.2s ease;
 }
 
-.toggle-switch:hover {
-  background: color-mix(in srgb, var(--md-sys-color-surface-variant) 90%, var(--md-sys-color-on-surface));
-}
-
 .toggle-switch.active {
-  background: var(--md-sys-color-primary);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 72%, white);
 }
 
 .toggle-thumb {
@@ -204,62 +286,94 @@ function toggleVad() {
   width: 24px;
   height: 24px;
   border-radius: 999px;
-  background: var(--md-sys-color-outline);
-  transition: transform 0.2s ease, background 0.2s ease;
+  background: #ffffff;
+  box-shadow: 0 2px 10px rgba(49, 24, 27, 0.16);
+  transition: transform 0.2s ease;
 }
 
 .toggle-switch.active .toggle-thumb {
-  transform: translateX(20px);
-  background: var(--md-sys-color-on-primary);
+  transform: translateX(22px);
 }
 
-/* ── Form Controls ── */
 .field {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
 
-.field-label {
-  font-size: var(--text-sm);
-  font-weight: 500;
-  color: var(--md-sys-color-on-surface-variant);
-}
-
 .control-select {
   min-height: var(--input-h-md);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--md-sys-color-outline);
-  background: var(--md-sys-color-surface);
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: rgba(255, 255, 255, 0.72);
   color: var(--md-sys-color-on-surface);
   padding: 0 var(--input-px);
   font-size: var(--text-md);
   font-family: inherit;
   cursor: pointer;
-  transition: border-color 0.15s ease;
-}
-
-.control-select:hover {
-  border-color: var(--md-sys-color-on-surface);
 }
 
 .control-select:focus {
-  outline: 2px solid var(--md-sys-color-primary);
-  outline-offset: 2px;
+  outline: 2px solid color-mix(in srgb, var(--md-sys-color-primary) 32%, transparent);
+  outline-offset: 1px;
 }
 
-/* ── Responsive ── */
-@media (max-width: 600px) {
+.latency-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.latency-badge--none {
+  background: rgba(128, 128, 128, 0.16);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.latency-badge--excellent {
+  background: color-mix(in srgb, #4caf50 20%, transparent);
+  color: #2e7d32;
+}
+
+.latency-badge--good {
+  background: color-mix(in srgb, #2196f3 20%, transparent);
+  color: #1565c0;
+}
+
+.latency-badge--degraded {
+  background: color-mix(in srgb, #ff9800 20%, transparent);
+  color: #e65100;
+}
+
+.latency-badge--poor {
+  background: color-mix(in srgb, #f44336 20%, transparent);
+  color: #b71c1c;
+}
+
+@media (max-width: 860px) {
   .settings-grid {
     grid-template-columns: 1fr;
   }
 
-  .range-row {
-    flex-wrap: wrap;
+  .panel-card--wide {
+    grid-column: span 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .range-row,
+  .toggle-row,
+  .panel-head {
+    flex-direction: column;
+    align-items: flex-start;
   }
 
   .range-label {
-    width: 100%;
+    min-width: 0;
   }
 }
 </style>

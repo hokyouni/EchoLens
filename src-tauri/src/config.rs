@@ -20,7 +20,31 @@ pub fn load(path: &PathBuf) -> Result<AppConfig, ConfigError> {
     Ok(serde_json::from_str(&data)?)
 }
 
+fn validate_config(config: &AppConfig) -> Result<(), ConfigError> {
+    if config.chunk_ms == 0 || config.chunk_ms > 5000 {
+        return Err(ConfigError::Io(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!("chunk_ms must be between 1 and 5000, got {}", config.chunk_ms),
+        )));
+    }
+    if config.max_end_silence_ms == 0 || config.max_end_silence_ms > 60000 {
+        return Err(ConfigError::Io(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            format!(
+                "max_end_silence_ms must be between 1 and 60000, got {}",
+                config.max_end_silence_ms
+            ),
+        )));
+    }
+    Ok(())
+}
+
 pub fn save(path: &PathBuf, config: &AppConfig) -> Result<(), ConfigError> {
+    validate_config(config)?;
+
+    let mut config = config.clone();
+    config.caption_style.sanitize();
+
     let parent = path
         .parent()
         .filter(|parent| !parent.as_os_str().is_empty())
@@ -28,10 +52,19 @@ pub fn save(path: &PathBuf, config: &AppConfig) -> Result<(), ConfigError> {
 
     std::fs::create_dir_all(parent)?;
 
-    let json = serde_json::to_string_pretty(config)?;
+    let json = serde_json::to_string_pretty(&config)?;
 
     let mut file = tempfile::NamedTempFile::new_in(parent)?;
     file.write_all(json.as_bytes())?;
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut perms = file.as_file().metadata()?.permissions();
+        perms.set_mode(0o600);
+        file.as_file().set_permissions(perms)?;
+    }
+
     file.as_file().sync_all()?;
 
     file.into_temp_path()

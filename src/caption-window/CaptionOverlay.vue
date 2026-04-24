@@ -6,11 +6,11 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 
 import { useI18n } from '../i18n'
 import { focusControlWindow } from '../shared/captionWindow'
-import { useCaptionStore } from '../stores/caption'
+import { useAdaptiveStore } from '../stores/adaptive'
 import { useConfigStore } from '../stores/config'
 import { useEngineStore } from '../stores/engine'
 import { useOverlayStore } from '../stores/overlay'
-import type { CaptionItem, CaptionPosition } from '../types'
+import type { AdaptiveSentence, CaptionPosition } from '../types'
 
 const FRAME_MIN_HEIGHT_CSS = 124
 const FRAME_MAX_HEIGHT_CSS = 480
@@ -20,7 +20,7 @@ const RESIZE_HANDLE_WIDTH = 16
 const resizeHandleWidth = `${RESIZE_HANDLE_WIDTH}px`
 
 const { t } = useI18n()
-const captionStore = useCaptionStore()
+const adaptiveStore = useAdaptiveStore()
 const configStore = useConfigStore()
 const engineStore = useEngineStore()
 const overlayStore = useOverlayStore()
@@ -40,18 +40,157 @@ let restoringSavedPosition = false
 
 const captionStyle = computed(() => configStore.config.caption_style)
 const clickThroughEnabled = computed(() => overlayStore.state.click_through)
-const visibleLineCount = computed(() => {
-  const requested = Number.isFinite(captionStyle.value.line_count)
-    ? Math.round(captionStyle.value.line_count)
-    : 2
-  const clamped = Math.min(4, Math.max(1, requested))
-  return captionStyle.value.show_prev ? clamped : 1
-})
-const wrapLongLines = computed(() => captionStyle.value.line_break !== false)
+// Horizontal tail-follow only when explicitly nowrap or single-row
+const useTailFollow = computed(() =>
+  captionStyle.value.line_break === false || (captionStyle.value.active_source_rows ?? 2) <= 1,
+)
+const volatileOpacity = computed(() => adaptiveStore.currentProfile.volatileOpacity)
+
+// Scroll tracking for long sentences (horizontal nowrap mode)
+const scrollOffsets = ref<Record<number, { offset: number; duration: number }>>({})
+const innerRefs = new Map<number, HTMLElement>()
+// Locked scroll offsets for completed sentences — once a sentence is COMPLETE,
+// its scroll position freezes and is not recalculated on resize.
+const lockedScrolls = ref<Set<number>>(new Set())
+
+// Bounded multiline viewport (vertical tail-follow mode)
+const lineContainerRefs = new Map<number, HTMLElement>()
+
+function computeTargetOffset(overflow: number, containerWidth: number, contextRatio: number): number {
+  // Show the tail of the text, but keep contextRatio worth of preceding text visible
+  const contextPx = containerWidth * contextRatio
+  return Math.max(0, overflow - contextPx)
+}
+
+function shouldUseNoWrap() {
+  return useTailFollow.value
+}
+
+function computeScrollForSentence(entry: AdaptiveSentence, next: Record<number, { offset: number; duration: number }>) {
+  if (!shouldUseNoWrap()) {
+    next[entry.id] = { offset: 0, duration: 0 }
+    return
+  }
+
+  // If this sentence is COMPLETE or FADING, lock the scroll position
+  if (entry.phase === 'complete' || entry.phase === 'fading') {
+    const locked = scrollOffsets.value[entry.id]
+    if (locked && locked.offset > 0) {
+      next[entry.id] = locked
+      lockedScrolls.value.add(entry.id)
+    }
+    return
+  }
+
+  const inner = innerRefs.get(entry.id)
+  if (!inner) return
+
+  const container = inner.parentElement
+  if (!container) return
+
+  const overflow = inner.scrollWidth - container.clientWidth
+  if (overflow <= 0) {
+    next[entry.id] = { offset: 0, duration: 0 }
+    return
+  }
+
+  const profile = adaptiveStore.currentProfile
+  const targetOffset = computeTargetOffset(overflow, container.clientWidth, profile.contextRatio)
+
+  // Instant jump — real-time captions must show the latest text immediately
+  next[entry.id] = { offset: targetOffset, duration: 0 }
+}
+
+function computeScrollForTranslation(entry: AdaptiveSentence, next: Record<number, { offset: number; duration: number }>) {
+  const transKey = entry.id + 100000
+
+  if (!shouldUseNoWrap()) {
+    next[transKey] = { offset: 0, duration: 0 }
+    return
+  }
+
+  if (entry.phase === 'complete' || entry.phase === 'fading') {
+    const locked = scrollOffsets.value[transKey]
+    if (locked && locked.offset > 0) {
+      next[transKey] = locked
+    }
+    return
+  }
+
+  const inner = innerRefs.get(transKey)
+  if (!inner) return
+
+  const container = inner.parentElement
+  if (!container) return
+
+  const overflow = inner.scrollWidth - container.clientWidth
+  if (overflow <= 0) {
+    next[transKey] = { offset: 0, duration: 0 }
+    return
+  }
+
+  const profile = adaptiveStore.currentProfile
+  const targetOffset = computeTargetOffset(overflow, container.clientWidth, profile.contextRatio)
+
+  next[transKey] = { offset: targetOffset, duration: 0 }
+}
+
+function syncAllScrolls() {
+  const next: Record<number, { offset: number; duration: number }> = {}
+  for (const entry of displayEntries.value) {
+    computeScrollForSentence(entry, next)
+    computeScrollForTranslation(entry, next)
+  }
+  scrollOffsets.value = next
+}
+
+function getLineViewportStyle(id: number) {
+  if (shouldUseNoWrap()) return {}
+
+  const style = captionStyle.value
+  const isTranslation = id >= 100000
+  const rows = isTranslation
+    ? Math.max(1, style.active_translation_rows ?? 1)
+    : Math.max(1, style.active_source_rows ?? 2)
+  const fontSize = isTranslation ? style.font_size * 0.76 : style.font_size
+  const lineHeight = isTranslation ? 1.4 : 1.45
+
+  return { maxHeight: `${fontSize * lineHeight * rows}rem`, overflow: 'hidden' }
+}
+
+function syncVerticalScrolls() {
+  if (shouldUseNoWrap()) return
+
+  for (const entry of displayEntries.value) {
+    const sourceEl = lineContainerRefs.get(entry.id)
+    if (sourceEl) {
+      sourceEl.scrollTop = sourceEl.scrollHeight - sourceEl.clientHeight
+    }
+
+    if (shouldShowTranslation(entry.translation)) {
+      const transEl = lineContainerRefs.get(entry.id + 100000)
+      if (transEl) {
+        transEl.scrollTop = transEl.scrollHeight - transEl.clientHeight
+      }
+    }
+  }
+}
+
+function getScrollState(id: number) {
+  return scrollOffsets.value[id] ?? { offset: 0, duration: 150 }
+}
+
+function getInnerStyle(id: number) {
+  const scroll = getScrollState(id)
+  if (scroll.offset === 0) return {}
+  return {
+    transform: `translateX(-${scroll.offset}px)`,
+    willChange: 'transform',
+  }
+}
+
 const displayEntries = computed(() =>
-  captionStore.log
-    .filter((entry) => Boolean(entry.text || entry.translation))
-    .slice(-visibleLineCount.value),
+  adaptiveStore.displaySentences.filter((entry) => Boolean(entry.text || entry.translation)),
 )
 const placeholderText = computed(() => {
   if (displayEntries.value.length > 0) {
@@ -73,8 +212,14 @@ function shouldShowTranslation(translation: string) {
   return captionStyle.value.show_translation && Boolean(translation)
 }
 
-function entryKey(entry: CaptionItem) {
-  return entry.sentence_id
+function entryKey(entry: AdaptiveSentence) {
+  return entry.id
+}
+
+function onFadeTransitionEnd(entry: AdaptiveSentence, event: TransitionEvent) {
+  // Only react to opacity transitions on the article element itself
+  if (event.propertyName !== 'opacity') return
+  adaptiveStore.confirmFade(entry.id)
 }
 
 async function syncBounds() {
@@ -324,9 +469,11 @@ watch(
   ],
   async () => {
     await nextTick()
+    syncAllScrolls()
+    syncVerticalScrolls()
     await syncWindowHeight()
   },
-  { deep: true, flush: 'post' },
+  { flush: 'post' },
 )
 
 watch(
@@ -376,20 +523,43 @@ onUnmounted(() => {
               v-for="(entry, index) in displayEntries"
               :key="entryKey(entry)"
               class="caption-entry"
-              :class="{ 'caption-entry-history': index < displayEntries.length - 1 }"
+              :class="{
+                'caption-entry-history': index < displayEntries.length - 1,
+                'sentence-stale': entry.phase === 'stale',
+                'sentence-fading': entry.phase === 'fading',
+              }"
+              :style="entry.phase === 'fading' ? { transition: `opacity ${adaptiveStore.currentProfile.fadeMs}ms ease-out`, opacity: 0 } : {}"
+              @transitionend="(e: TransitionEvent) => onFadeTransitionEnd(entry, e)"
             >
               <span
                 class="caption-line caption-line-text"
-                :class="{ 'caption-line-nowrap': !wrapLongLines }"
+                :class="{ 'caption-line-nowrap': shouldUseNoWrap() }"
+                :ref="el => { if (el) lineContainerRefs.set(entry.id, el as HTMLElement) }"
+                :style="getLineViewportStyle(entry.id)"
               >
-                <span class="caption-line-inner">{{ entry.text }}</span>
+                <span
+                  class="caption-line-inner"
+                  :ref="el => { if (el) innerRefs.set(entry.id, el as HTMLElement) }"
+                  :style="getInnerStyle(entry.id)"
+                >
+                  <span v-if="entry.confirmedText" class="text-confirmed">{{ entry.confirmedText }}</span>
+                  <span v-if="entry.volatileText" class="text-volatile" :style="{ opacity: volatileOpacity }">{{ entry.volatileText }}</span>
+                </span>
               </span>
               <span
                 v-if="shouldShowTranslation(entry.translation)"
                 class="caption-line caption-line-translation"
-                :class="{ 'caption-line-nowrap': !wrapLongLines }"
+                :class="{ 'caption-line-nowrap': shouldUseNoWrap() }"
+                :ref="el => { if (el) lineContainerRefs.set(entry.id + 100000, el as HTMLElement) }"
+                :style="getLineViewportStyle(entry.id + 100000)"
               >
-                <span class="caption-line-inner">{{ entry.translation }}</span>
+                <span
+                  class="caption-line-inner"
+                  :ref="el => { if (el) innerRefs.set(entry.id + 100000, el as HTMLElement) }"
+                  :style="getInnerStyle(entry.id + 100000)"
+                >
+                  <span class="text-confirmed">{{ entry.translation }}</span>
+                </span>
               </span>
             </article>
           </template>
@@ -559,6 +729,7 @@ onUnmounted(() => {
 .caption-empty {
   width: 100%;
   overflow: hidden;
+  flex-shrink: 0;
 }
 
 .caption-entry {
@@ -567,6 +738,15 @@ onUnmounted(() => {
 
 .caption-entry-history {
   opacity: var(--cap-prev-opacity, 0.35);
+}
+
+.sentence-stale {
+  opacity: 0.35;
+}
+
+.sentence-stale .caption-line-inner::after {
+  content: ' \u22EF';
+  animation: stale-pulse 2s ease-in-out infinite;
 }
 
 .caption-empty {
@@ -607,21 +787,30 @@ onUnmounted(() => {
 
 .caption-line-nowrap {
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
-  overflow-wrap: normal;
-  direction: rtl;
-  text-align: left;
+}
+
+.caption-line-nowrap > .caption-line-inner {
+  display: inline-block;
 }
 
 .caption-line-inner {
   display: inline;
 }
 
-.caption-line-nowrap > .caption-line-inner {
-  display: inline-block;
-  max-width: 100%;
-  direction: ltr;
+.text-confirmed {
+  opacity: 1;
+  transition: opacity 120ms ease-out;
+}
+
+.text-volatile {
+  opacity: 0.75;
+  transition: opacity 80ms ease-out;
+}
+
+@keyframes stale-pulse {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 0.15; }
 }
 
 .caption-entry-history .caption-line-text,

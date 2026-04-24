@@ -1,8 +1,11 @@
 <template>
   <nav class="nav-rail" aria-label="Main navigation">
-    <div class="brand-mark">EL</div>
-
-    <span class="status-dot" :class="engineStore.status" :aria-label="t(`engine.${engineStore.status}`)" />
+    <div class="titlebar-spacer" data-tauri-drag-region aria-hidden="true">
+      <div class="brand-pill">
+        <span class="brand-dot" />
+        <span class="brand-text">EchoLens</span>
+      </div>
+    </div>
 
     <div class="nav-group nav-group--primary">
       <RouterLink
@@ -13,11 +16,12 @@
         class="nav-item"
         :title="item.label"
       >
-        <span class="nav-indicator" />
-        <span class="nav-icon"><M3Icon :name="item.icon" :size="24" /></span>
+        <span class="nav-icon"><M3Icon :name="item.icon" :size="20" /></span>
         <span class="nav-label">{{ item.label }}</span>
       </RouterLink>
     </div>
+
+    <div class="nav-divider" />
 
     <div class="nav-group nav-group--secondary">
       <RouterLink
@@ -28,8 +32,7 @@
         class="nav-item"
         :title="item.label"
       >
-        <span class="nav-indicator" />
-        <span class="nav-icon"><M3Icon :name="item.icon" :size="24" /></span>
+        <span class="nav-icon"><M3Icon :name="item.icon" :size="20" /></span>
         <span class="nav-label">{{ item.label }}</span>
       </RouterLink>
     </div>
@@ -38,11 +41,9 @@
 
 <script setup lang="ts">
 import { useI18n } from '../../i18n'
-import { useEngineStore } from '../../stores/engine'
 import M3Icon from '../icons/M3Icon.vue'
 
 const { t } = useI18n()
-const engineStore = useEngineStore()
 
 const primaryItems = [
   { to: '/', icon: 'dashboard', label: t('nav.control') },
@@ -59,93 +60,110 @@ const secondaryItems = [
 
 <style scoped>
 .nav-rail {
+  position: relative;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
   height: 100%;
-  width: 80px;
-  padding: var(--space-3) 0;
-  background: var(--md-sys-color-surface);
-  border-right: 1px solid var(--md-sys-color-outline-variant);
+  width: 160px;
+  padding: 0 14px var(--space-4);
+  background: color-mix(in srgb, var(--panel-strong) 92%, rgba(255, 255, 255, 0.42));
+  border-right: 1px solid var(--line);
+  backdrop-filter: blur(26px) saturate(1.04);
   box-sizing: border-box;
   overflow-y: auto;
 }
 
-.brand-mark {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--radius-lg);
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--text-xs);
-  font-weight: 800;
-  letter-spacing: 0.08em;
-  flex-shrink: 0;
-  margin-bottom: var(--space-2);
+.nav-rail::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.42), transparent 124px),
+    radial-gradient(circle at -8% 0%, color-mix(in srgb, var(--md-sys-color-primary-container) 62%, transparent), transparent 36%);
+  opacity: 0.92;
 }
 
-.status-dot {
+.titlebar-spacer {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-height: 88px;
+  padding-top: max(16px, env(titlebar-area-height, 0px));
+  box-sizing: border-box;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+
+.brand-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  box-shadow: 0 8px 20px rgba(123, 89, 82, 0.08);
+}
+
+.brand-dot {
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: var(--md-sys-color-outline);
-  flex-shrink: 0;
-  margin-bottom: var(--space-2);
-}
-
-.status-dot.running {
-  background: #5b7652;
-}
-
-.status-dot.starting,
-.status-dot.stopping {
   background: var(--md-sys-color-primary);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--md-sys-color-primary-container) 65%, transparent);
+}
+
+.brand-text {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--md-sys-color-on-surface);
 }
 
 .nav-group {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--space-1);
-  width: 100%;
-  padding: 0 var(--space-2);
-  box-sizing: border-box;
-}
-
-.nav-group--primary {
-  flex: 0 0 auto;
+  gap: 8px;
 }
 
 .nav-group--secondary {
-  flex: 1 1 auto;
-  justify-content: flex-end;
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--md-sys-color-outline-variant);
-  margin-top: var(--space-2);
+  margin-top: auto;
+}
+
+.nav-divider {
+  position: relative;
+  z-index: 1;
+  width: calc(100% - 14px);
+  height: 1px;
+  margin: 2px auto;
+  background: linear-gradient(90deg, transparent, var(--line-strong), transparent);
 }
 
 .nav-item {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
   align-items: center;
-  gap: 2px;
-  width: 56px;
-  padding: var(--space-1) 0;
-  border-radius: var(--radius-lg);
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 12px;
+  border-radius: 16px;
   text-decoration: none;
   color: var(--md-sys-color-on-surface-variant);
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
   cursor: pointer;
 }
 
 .nav-item:hover {
-  background: var(--state-hover);
+  background: rgba(255, 255, 255, 0.52);
   color: var(--md-sys-color-on-surface);
+  transform: translateX(1px);
 }
 
 .nav-item:focus-visible {
@@ -153,53 +171,54 @@ const secondaryItems = [
   outline-offset: 2px;
 }
 
-.nav-indicator {
-  display: none;
-}
-
-.nav-item.is-active .nav-indicator {
-  display: block;
-  position: absolute;
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 3px;
-  height: 32px;
-  border-radius: 0 3px 3px 0;
-  background: var(--md-sys-color-primary);
-}
-
 .nav-item.is-active {
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
+  background: linear-gradient(180deg, rgba(246, 221, 222, 0.95), rgba(248, 226, 216, 0.96));
+  color: var(--md-sys-color-primary);
+  box-shadow: 0 10px 22px rgba(183, 85, 88, 0.12);
 }
 
 .nav-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-md);
-  transition: background 0.15s ease;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.nav-item:hover .nav-icon {
+  background: rgba(255, 255, 255, 0.78);
 }
 
 .nav-item.is-active .nav-icon {
-  background: var(--md-sys-color-secondary-container);
+  background: rgba(255, 255, 255, 0.92);
 }
 
 .nav-label {
-  font-size: var(--text-2xs);
+  font-size: var(--text-sm);
   font-weight: 600;
-  letter-spacing: 0.02em;
-  text-align: center;
-  line-height: 1.2;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-/* ── Narrow: bottom NavigationBar ── */
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .nav-rail {
     display: none;
+  }
+}
+
+@media (min-width: 721px) and (max-width: 980px) {
+  .nav-rail {
+    width: 140px;
+    padding-inline: 12px;
+  }
+
+  .nav-item {
+    grid-template-columns: 34px minmax(0, 1fr);
+    padding-inline: 10px;
   }
 }
 </style>

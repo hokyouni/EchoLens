@@ -20,7 +20,13 @@
         "minWidth": 640,
         "minHeight": 440,
         "resizable": true,
-        "visible": true
+        "visible": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": {
+          "x": 18,
+          "y": 20
+        }
       },
       {
         "label": "caption",

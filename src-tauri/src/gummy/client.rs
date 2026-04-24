@@ -1,6 +1,6 @@
 use crate::debug::emit_debug;
 use crate::gummy::protocol::{new_task_id, FinishTaskMessage, RunTaskMessage, ServerEvent};
-use crate::types::AppConfig;
+use crate::types::{AppConfig, LatencyMetrics};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use futures_util::{SinkExt, StreamExt};
 use tauri::{AppHandle, Emitter};
@@ -12,9 +12,14 @@ use tokio_tungstenite::{
 };
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
+use std::collections::VecDeque;
+use std::time::Instant;
 
 const WS_URL: &str = "wss://dashscope.aliyuncs.com/api-ws/v1/inference";
 const TASK_STARTED_TIMEOUT: Duration = Duration::from_secs(15);
+const PING_INTERVAL: Duration = Duration::from_secs(5);
+const METRICS_EMIT_INTERVAL: Duration = Duration::from_secs(3);
+const PING_PAYLOAD: &[u8] = b"EL";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CaptionEvent {
@@ -183,12 +188,42 @@ pub async fn run_session(
         .map_err(|error| SessionError::after_start_fatal(error.to_string()))?;
 
     let mut lag_count = 0u64;
+    let session_start = Instant::now();
+
+    // Latency tracking
+    let mut ping_interval = tokio::time::interval(PING_INTERVAL);
+    let mut ping_sent_at: Option<Instant> = None;
+    let mut rtt_ema_ms: f64 = 100.0;
+    let mut pipeline_delay_samples: VecDeque<f64> = VecDeque::with_capacity(20);
+    let mut pipeline_delay_ema_ms: f64 = 0.0;
+    let mut metrics_interval = tokio::time::interval(METRICS_EMIT_INTERVAL);
+    let mut first_metrics = true;
 
     loop {
         tokio::select! {
             _ = token.cancelled() => {
                 let _ = write.send(Message::Text(finish_task_json.clone().into())).await;
                 break;
+            }
+            _ = ping_interval.tick() => {
+                ping_sent_at = Some(Instant::now());
+                let _ = write.send(Message::Ping(PING_PAYLOAD.to_vec())).await;
+            }
+            _ = metrics_interval.tick() => {
+                let jitter = compute_jitter(&pipeline_delay_samples);
+                let quality = classify_quality(pipeline_delay_ema_ms, jitter);
+                if !first_metrics || pipeline_delay_ema_ms > 0.0 {
+                    let metrics = LatencyMetrics {
+                        ws_rtt_ms: rtt_ema_ms.round() as u32,
+                        pipeline_delay_ms: pipeline_delay_ema_ms.round() as u32,
+                        jitter_ms: jitter.round() as u32,
+                        quality: quality.to_string(),
+                    };
+                    let _ = app.emit("latency:metrics", &metrics);
+                }
+                if first_metrics {
+                    first_metrics = false;
+                }
             }
             chunk = audio_rx.recv() => {
                 match chunk {
@@ -200,9 +235,8 @@ pub async fn run_session(
                     }
                     Err(broadcast::error::RecvError::Lagged(n)) => {
                         lag_count += n;
-                        if lag_count % 10 == 1 {
-                            emit_debug(&app, "warn", &format!("Audio buffer lagged {} times, some audio may be dropped", lag_count));
-                        }
+                        emit_debug(&app, "warn", &format!("Audio buffer lagged {} times, some audio may be dropped", lag_count));
+                        let _ = app.emit("engine:error", "Audio buffer overflow — some words may be missing");
                         continue;
                     }
                     Err(broadcast::error::RecvError::Closed) => {
@@ -223,19 +257,34 @@ pub async fn run_session(
                             return Err(SessionError::after_start_fatal(error_msg));
                         }
 
-                        // Emit debug log for caption results
+                        // Compute pipeline delay from result-generated events
                         if event.header.event == "result-generated" {
                             if let Some(ref payload) = event.payload {
                                 if let Some(ref output) = payload.output {
                                     if let Some(ref transcription) = output.transcription {
                                         let preview: String = transcription.text.chars().take(20).collect();
                                         emit_debug(&app, "info", &format!("Caption: {}...", preview));
+
+                                        let server_audio_ms = transcription.end_time as f64;
+                                        let local_elapsed_ms = session_start.elapsed().as_millis() as f64;
+                                        let pipeline_delay = (local_elapsed_ms - server_audio_ms).max(0.0);
+                                        if pipeline_delay > 0.0 && pipeline_delay < 10000.0 {
+                                            update_pipeline_ema(pipeline_delay, &mut pipeline_delay_ema_ms, &mut pipeline_delay_samples);
+                                        }
                                     }
                                 }
                             }
                         }
 
                         handle_event(event, &caption_tx).await;
+                    }
+                    Some(Ok(Message::Pong(data))) => {
+                        if data == PING_PAYLOAD {
+                            if let Some(sent) = ping_sent_at.take() {
+                                let rtt = sent.elapsed().as_millis() as f64;
+                                rtt_ema_ms = rtt_ema_ms * 0.8 + rtt * 0.2;
+                            }
+                        }
                     }
                     Some(Ok(Message::Close(_))) => {
                         let error_msg = "WebSocket connection closed unexpectedly";
@@ -299,6 +348,42 @@ async fn handle_event(event: ServerEvent, tx: &mpsc::Sender<CaptionEvent>) {
 
 fn generate_ws_key() -> String {
     STANDARD.encode(Uuid::new_v4().as_bytes())
+}
+
+fn update_pipeline_ema(value: f64, ema: &mut f64, samples: &mut VecDeque<f64>) {
+    samples.push_back(value);
+    if samples.len() > 20 {
+        samples.pop_front();
+    }
+    if *ema == 0.0 {
+        *ema = value;
+    } else {
+        *ema = *ema * 0.8 + value * 0.2;
+    }
+}
+
+fn compute_jitter(samples: &VecDeque<f64>) -> f64 {
+    if samples.len() < 2 {
+        return 0.0;
+    }
+    let mean: f64 = samples.iter().sum::<f64>() / samples.len() as f64;
+    samples.iter().map(|d| (d - mean).abs()).sum::<f64>() / samples.len() as f64
+}
+
+fn classify_quality(pipeline_delay_ms: f64, jitter_ms: f64) -> &'static str {
+    let jitter_penalty = if jitter_ms > pipeline_delay_ms * 0.5 && pipeline_delay_ms > 0.0 { 1 } else { 0 };
+    let base_tier = match pipeline_delay_ms as u32 {
+        0..=299 => 0,
+        300..=599 => 1,
+        600..=1199 => 2,
+        _ => 3,
+    };
+    match (base_tier + jitter_penalty).min(3) {
+        0 => "excellent",
+        1 => "good",
+        2 => "degraded",
+        _ => "poor",
+    }
 }
 
 #[cfg(test)]

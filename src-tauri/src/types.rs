@@ -1,5 +1,13 @@
 use serde::{Deserialize, Serialize};
 
+#[derive(Debug, Clone, Serialize)]
+pub struct LatencyMetrics {
+    pub ws_rtt_ms: u32,
+    pub pipeline_delay_ms: u32,
+    pub jitter_ms: u32,
+    pub quality: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct CaptionItem {
     pub sentence_id: u32,
@@ -88,6 +96,16 @@ impl Default for CaptionStyle {
             show_prev: true,
             show_translation: true,
         }
+    }
+}
+
+impl CaptionStyle {
+    pub fn sanitize(&mut self) {
+        self.font_family = self
+            .font_family
+            .chars()
+            .filter(|c| c.is_alphanumeric() || *c == ' ' || *c == '-' || *c == ',' || *c == '\'')
+            .collect();
     }
 }
 

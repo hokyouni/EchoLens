@@ -281,17 +281,22 @@ fn apply_overlay_transition(
     state: &OverlayState,
     update: impl FnOnce(&mut OverlayRuntimeState),
 ) -> Result<OverlaySnapshot, String> {
-    let snapshot = {
+    let (snapshot, _initial_native_result) = {
         let mut overlay = lock_overlay_state(state)?;
         update(&mut overlay);
-        let mut snapshot = overlay.snapshot();
-        let native_result = warning_as_result(sync_overlay_runtime(app, &snapshot)?);
-        overlay.set_last_error(native_result.err());
-        snapshot = overlay.snapshot();
-        snapshot
+        let snapshot = overlay.snapshot();
+        // Release lock before blocking window operations.
+        (snapshot, Ok::<(), String>(()))
     };
 
-    emit_overlay_snapshot_best_effort(app, state, snapshot)
+    let native_result = warning_as_result(sync_overlay_runtime(app, &snapshot)?);
+
+    {
+        let mut overlay = lock_overlay_state(state)?;
+        overlay.set_last_error(native_result.err());
+        let final_snapshot = overlay.snapshot();
+        return emit_overlay_snapshot_best_effort(app, state, final_snapshot);
+    }
 }
 
 fn apply_runtime_effect(

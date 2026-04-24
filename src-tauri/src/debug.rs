@@ -14,7 +14,7 @@ pub fn emit_debug(app: &AppHandle, level: &str, msg: &str) {
         msg: msg.to_string(),
         ts: std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
+            .unwrap_or_default()
             .as_millis() as u64,
     };
     let _ = app.emit("debug:log", log);

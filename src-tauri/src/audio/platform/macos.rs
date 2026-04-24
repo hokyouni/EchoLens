@@ -497,17 +497,24 @@ where
         f32_to_i16(&resampled)
     };
 
-    let mut pending = pending
-        .lock()
-        .map_err(|_| "audio buffer lock poisoned".to_string())?;
-    pending.extend_from_slice(&pcm);
+    let chunks: Vec<Vec<u8>> = {
+        let mut pending = pending
+            .lock()
+            .map_err(|_| "audio buffer lock poisoned".to_string())?;
+        pending.extend_from_slice(&pcm);
 
-    while pending.len() >= chunk_samples {
-        let bytes: Vec<u8> = pending
-            .drain(..chunk_samples)
-            .flat_map(|sample| sample.to_le_bytes())
-            .collect();
+        let mut chunks = Vec::new();
+        while pending.len() >= chunk_samples {
+            let bytes: Vec<u8> = pending
+                .drain(..chunk_samples)
+                .flat_map(|sample| sample.to_le_bytes())
+                .collect();
+            chunks.push(bytes);
+        }
+        chunks
+    };
 
+    for bytes in chunks {
         if tx.try_send(bytes).is_err() {
             tracing::warn!("dropping audio chunk because PCM channel is full or closed");
         }

@@ -91,8 +91,8 @@ pub async fn config_set(app: AppHandle, config: AppConfig) -> Result<(), String>
 }
 
 #[tauri::command]
-pub async fn key_set(_key: String) -> Result<(), String> {
-    credentials::set_api_key(&_key).map_err(|_| "Failed to store API key".to_string())
+pub async fn key_set(key: String) -> Result<(), String> {
+    credentials::set_api_key(&key).map_err(|error| format!("Failed to store API key: {error}"))
 }
 
 #[tauri::command]
@@ -110,30 +110,42 @@ pub async fn caption_log_clear(
     app: AppHandle,
     state: State<'_, EngineState>,
 ) -> Result<(), String> {
-    let manager = state.lock().await;
-    manager.caption_log.lock().await.clear();
+    let caption_log = {
+        let manager = state.lock().await;
+        Arc::clone(&manager.caption_log)
+    };
+    caption_log.lock().await.clear();
     let _ = app.emit("caption:clear", ());
     Ok(())
 }
 
 #[tauri::command]
 pub async fn caption_log_get(state: State<'_, EngineState>) -> Result<Vec<CaptionItem>, String> {
-    let manager = state.lock().await;
-    let log = manager.caption_log.lock().await;
+    let caption_log = {
+        let manager = state.lock().await;
+        Arc::clone(&manager.caption_log)
+    };
+    let log = caption_log.lock().await;
     Ok(log.items.clone())
 }
 
 #[tauri::command]
 pub async fn caption_export_srt(state: State<'_, EngineState>) -> Result<String, String> {
-    let manager = state.lock().await;
-    let log = manager.caption_log.lock().await;
+    let caption_log = {
+        let manager = state.lock().await;
+        Arc::clone(&manager.caption_log)
+    };
+    let log = caption_log.lock().await;
     Ok(crate::caption::export::to_srt(&log.items))
 }
 
 #[tauri::command]
 pub async fn caption_export_json(state: State<'_, EngineState>) -> Result<String, String> {
-    let manager = state.lock().await;
-    let log = manager.caption_log.lock().await;
+    let caption_log = {
+        let manager = state.lock().await;
+        Arc::clone(&manager.caption_log)
+    };
+    let log = caption_log.lock().await;
     serde_json::to_string_pretty(&log.items).map_err(|error| error.to_string())
 }
 

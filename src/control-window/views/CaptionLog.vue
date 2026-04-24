@@ -1,11 +1,10 @@
 <template>
   <div class="log-page">
-    <!-- Hero Surface -->
-    <section class="hero-surface">
+    <section class="page-header">
       <div class="hero-content">
         <span class="eyebrow">{{ t('logView.kicker') }}</span>
-        <h1 class="hero-title">{{ t('caption.log') }}</h1>
-        <p class="hero-subtitle">{{ t('logView.description') }}</p>
+        <h1 class="page-title">{{ t('caption.log') }}</h1>
+        <p class="page-subtitle">{{ t('logView.description') }}</p>
       </div>
       <div class="hero-actions">
         <button class="btn-outlined" @click="captionStore.clear()">
@@ -23,7 +22,6 @@
       </div>
     </section>
 
-    <!-- Log Surface -->
     <section class="log-surface">
       <header class="log-header">
         <strong class="log-count">{{ finalItems.length }} {{ t('logView.finalCountUnit') }}</strong>
@@ -96,20 +94,15 @@ async function doExportJson() {
 .log-page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-4);
   height: 100%;
 }
 
-/* ── Hero Surface ── */
-.hero-surface {
+.page-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-5);
-  padding: var(--space-6);
-  border-radius: var(--radius-xl);
-  background: var(--md-sys-color-surface-container);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  gap: var(--space-4);
 }
 
 .hero-content {
@@ -119,25 +112,27 @@ async function doExportJson() {
 
 .eyebrow {
   display: block;
+  margin-bottom: 6px;
   font-size: var(--text-2xs);
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--md-sys-color-on-surface-variant);
-  margin-bottom: var(--space-1);
 }
 
-.hero-title {
-  margin: 0 0 var(--space-1);
-  font-size: var(--text-xl);
-  font-weight: 600;
+.page-title {
+  margin: 0;
+  font-size: clamp(28px, 3vw, 34px);
+  line-height: 1.05;
+  font-weight: 700;
   color: var(--md-sys-color-on-surface);
 }
 
-.hero-subtitle {
-  margin: 0;
+.page-subtitle {
+  margin: 8px 0 0;
   font-size: var(--text-sm);
   color: var(--md-sys-color-on-surface-variant);
+  line-height: 1.65;
 }
 
 .hero-actions {
@@ -152,15 +147,15 @@ async function doExportJson() {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  min-height: var(--btn-h-md);
-  padding: 0 var(--btn-px-md);
-  border-radius: var(--radius-md);
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 14px;
   border: none;
   font-family: inherit;
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
 }
 
 .btn-filled {
@@ -174,24 +169,26 @@ async function doExportJson() {
 }
 
 .btn-outlined {
-  background: transparent;
-  border: 1px solid var(--md-sys-color-outline);
+  background: rgba(255, 255, 255, 0.5);
+  border: 1px solid var(--line-strong);
   color: var(--md-sys-color-primary);
 }
 
+.btn-filled:hover,
+.btn-tonal:hover,
 .btn-outlined:hover {
-  background: var(--state-hover);
+  transform: translateY(-1px);
 }
 
-/* ── Log Surface ── */
 .log-surface {
   overflow: hidden;
   flex: 1;
   display: flex;
   flex-direction: column;
-  border-radius: var(--radius-xl);
-  background: var(--md-sys-color-surface-container);
-  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 22px;
+  background: var(--panel-strong);
+  border: 1px solid var(--line);
+  box-shadow: var(--elevation-1);
 }
 
 .log-header {
@@ -200,12 +197,12 @@ async function doExportJson() {
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5);
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  border-bottom: 1px solid var(--line);
 }
 
 .log-count {
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--md-sys-color-on-surface);
 }
 
@@ -244,12 +241,12 @@ async function doExportJson() {
   grid-template-columns: 112px minmax(0, 1fr);
   gap: var(--space-4);
   padding: var(--space-4) var(--space-5);
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
-  transition: background 0.1s ease;
+  border-bottom: 1px solid var(--line);
+  transition: background 0.14s ease;
 }
 
 .log-row:hover {
-  background: var(--md-sys-color-surface-container-high);
+  background: rgba(255, 255, 255, 0.42);
 }
 
 .log-time {
@@ -273,15 +270,10 @@ async function doExportJson() {
   line-height: 1.6;
 }
 
-/* ── Responsive ── */
 @media (max-width: 840px) {
-  .hero-surface {
+  .page-header {
     flex-direction: column;
     align-items: flex-start;
-  }
-
-  .hero-actions {
-    width: 100%;
   }
 }
 
@@ -289,6 +281,15 @@ async function doExportJson() {
   .log-row {
     grid-template-columns: 1fr;
     gap: var(--space-2);
+  }
+
+  .hero-actions {
+    width: 100%;
+  }
+
+  .hero-actions button {
+    flex: 1 1 100%;
+    justify-content: center;
   }
 }
 </style>

@@ -163,8 +163,8 @@ where
         })
         .map_err(|error| format!("Failed to schedule {action} on main thread: {error}"))?;
 
-    rx.recv()
-        .map_err(|_| format!("Failed to receive main-thread result while {action}"))?
+    rx.recv_timeout(std::time::Duration::from_secs(5))
+        .map_err(|_| format!("Timed out waiting for main-thread result while {action}"))?
 }
 
 #[cfg(target_os = "macos")]

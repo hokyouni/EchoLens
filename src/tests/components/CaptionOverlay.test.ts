@@ -7,7 +7,7 @@ import { beforeEach, expect, test, vi, type Mock } from 'vitest'
 import { setLang } from '../../i18n'
 import CaptionOverlay from '../../caption-window/CaptionOverlay.vue'
 import { focusControlWindow } from '../../shared/captionWindow'
-import { useCaptionStore } from '../../stores/caption'
+import { useAdaptiveStore } from '../../stores/adaptive'
 import { useConfigStore } from '../../stores/config'
 import { useEngineStore } from '../../stores/engine'
 import { useOverlayStore } from '../../stores/overlay'
@@ -18,8 +18,8 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
-test('shows current sentence text', () => {
-  const store = useCaptionStore()
+test('shows current sentence text', async () => {
+  const store = useAdaptiveStore()
   store.updateFromEvent({
     sentence_id: 1,
     text: 'Hello world',
@@ -30,12 +30,13 @@ test('shows current sentence text', () => {
   })
 
   const wrapper = mount(CaptionOverlay)
+  await flushPromises()
 
   expect(wrapper.text()).toContain('Hello world')
 })
 
-test('shows previous caption text', () => {
-  const store = useCaptionStore()
+test('shows previous caption text', async () => {
+  const store = useAdaptiveStore()
   store.updateFromEvent({
     sentence_id: 1,
     text: 'First sentence',
@@ -54,6 +55,7 @@ test('shows previous caption text', () => {
   })
 
   const wrapper = mount(CaptionOverlay)
+  await flushPromises()
   const entries = wrapper.findAll('.caption-entry')
 
   expect(entries).toHaveLength(2)
@@ -63,10 +65,10 @@ test('shows previous caption text', () => {
   expect(entries[1].classes()).not.toContain('caption-entry-history')
 })
 
-test('shows only the most recent configured caption entries', () => {
+test('shows only the most recent configured caption entries', async () => {
   const configStore = useConfigStore()
   configStore.config.caption_style.line_count = 3
-  const store = useCaptionStore()
+  const store = useAdaptiveStore()
 
   for (let sentenceId = 1; sentenceId <= 4; sentenceId += 1) {
     store.updateFromEvent({
@@ -80,6 +82,7 @@ test('shows only the most recent configured caption entries', () => {
   }
 
   const wrapper = mount(CaptionOverlay)
+  await flushPromises()
   const entries = wrapper.findAll('.caption-entry')
 
   expect(entries).toHaveLength(3)
@@ -88,10 +91,63 @@ test('shows only the most recent configured caption entries', () => {
   expect(entries[2].text()).toContain('Sentence 4')
 })
 
-test('uses no-wrap caption lines when line break is disabled', () => {
+test('uses no-wrap when active_source_rows is 1', async () => {
+  const configStore = useConfigStore()
+  configStore.config.caption_style.line_break = true
+  configStore.config.caption_style.active_source_rows = 1
+  const store = useAdaptiveStore()
+  store.updateFromEvent({
+    sentence_id: 1,
+    text: 'A very long sentence that should keep following the latest recognized tail instead of wrapping to multiple visual rows in the overlay window',
+    translation: '应当持续跟随最新尾部内容而不是换行撑高窗口',
+    begin_time: 0,
+    end_time: 0,
+    sentence_end: false,
+  })
+
+  const wrapper = mount(CaptionOverlay)
+  await flushPromises()
+
+  const lines = wrapper.findAll('.caption-line')
+  expect(lines).toHaveLength(2)
+  expect(lines[0].classes()).toContain('caption-line-nowrap')
+  expect(lines[1].classes()).toContain('caption-line-nowrap')
+})
+
+test('uses bounded multiline when active_source_rows > 1 and line_break is true', async () => {
+  const configStore = useConfigStore()
+  configStore.config.caption_style.line_break = true
+  configStore.config.caption_style.active_source_rows = 2
+  configStore.config.caption_style.active_translation_rows = 1
+  const store = useAdaptiveStore()
+  store.updateFromEvent({
+    sentence_id: 1,
+    text: 'A very long sentence that should wrap within bounded rows and keep the latest lines visible',
+    translation: '长句应在有限行内换行并始终显示最新内容',
+    begin_time: 0,
+    end_time: 0,
+    sentence_end: false,
+  })
+
+  const wrapper = mount(CaptionOverlay)
+  await flushPromises()
+
+  const lines = wrapper.findAll('.caption-line')
+  expect(lines).toHaveLength(2)
+  // Not nowrap — multiline bounded mode
+  expect(lines[0].classes()).not.toContain('caption-line-nowrap')
+  expect(lines[1].classes()).not.toContain('caption-line-nowrap')
+  // Both have viewport styles with max-height
+  const sourceStyle = lines[0].attributes('style') ?? ''
+  const transStyle = lines[1].attributes('style') ?? ''
+  expect(sourceStyle).toContain('max-height')
+  expect(transStyle).toContain('max-height')
+})
+
+test('uses no-wrap caption lines when line break is disabled', async () => {
   const configStore = useConfigStore()
   configStore.config.caption_style.line_break = false
-  const store = useCaptionStore()
+  const store = useAdaptiveStore()
   store.updateFromEvent({
     sentence_id: 1,
     text: 'A very long sentence that should stay on one line',
@@ -102,6 +158,7 @@ test('uses no-wrap caption lines when line break is disabled', () => {
   })
 
   const wrapper = mount(CaptionOverlay)
+  await flushPromises()
 
   expect(wrapper.find('.caption-line-nowrap').exists()).toBe(true)
 })

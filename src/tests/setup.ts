@@ -1,4 +1,5 @@
 import { vi } from 'vitest'
+import type { CaptionItem } from '../types'
 
 const defaultConfig = {
   audio_source: 'system_output',
@@ -28,6 +29,8 @@ const defaultOverlayState = {
   last_error: null,
 }
 
+const defaultCaptionLog: CaptionItem[] = []
+
 // jsdom does not implement ResizeObserver
 class ResizeObserverMock {
   observe = vi.fn()
@@ -49,6 +52,9 @@ vi.mock('@tauri-apps/api/core', () => ({
     }
     if (command === 'check_mic_permission') {
       return 'granted'
+    }
+    if (command === 'caption_log_get') {
+      return defaultCaptionLog
     }
 
     return null

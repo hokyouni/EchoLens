@@ -1,5 +1,5 @@
 <template>
-  <AppLayout id="control-app" :class="{ dark: isDark }">
+  <AppLayout id="control-app">
     <RouterView v-slot="{ Component }">
       <Transition name="shared-axis" mode="out-in">
         <component :is="Component" class="control-view" :key="$route.path" />
@@ -9,7 +9,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { onMounted } from 'vue'
 
 import AppLayout from './layout/AppLayout.vue'
 import { useEngineStore } from '../stores/engine'
@@ -23,11 +23,17 @@ const captionStore = useCaptionStore()
 const configStore = useConfigStore()
 const overlayStore = useOverlayStore()
 
-const themeSeed = ref(getThemeState().seed)
-const isDark = ref(getThemeState().dark)
+function isTauriRuntimeAvailable() {
+  return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+}
 
 onMounted(async () => {
-  applyThemeToRoot(themeSeed.value, isDark.value)
+  const themeState = getThemeState()
+  applyThemeToRoot(themeState.seed, themeState.dark)
+
+  if (!isTauriRuntimeAvailable()) {
+    return
+  }
 
   await Promise.all([
     configStore.init(),
@@ -36,10 +42,6 @@ onMounted(async () => {
     overlayStore.init(),
   ])
   await configStore.load()
-})
-
-watch([themeSeed, isDark], ([seed, dark]) => {
-  applyThemeToRoot(seed, dark)
 })
 </script>
 
@@ -83,3 +85,4 @@ watch([themeSeed, isDark], ([seed, dark]) => {
   }
 }
 </style>
+

@@ -29,6 +29,8 @@ export interface CaptionStyle {
   padding_v: number
   position: CaptionPosition
   line_count: number
+  active_source_rows: number
+  active_translation_rows: number
   line_break: boolean
   show_prev: boolean
   show_translation: boolean
@@ -75,6 +77,85 @@ export interface OverlayState {
   last_error: string | null
 }
 
+export type SentencePhase = 'streaming' | 'complete' | 'fading' | 'expired' | 'stale'
+
+export interface AdaptiveProfile {
+  minRenderIntervalMs: number
+  volatileOpacity: number
+  baseHoldMultiplier: number
+  fadeMs: number
+  minScrollDurationMs: number
+  maxScrollDurationMs: number
+  contextRatio: number
+  staleThresholdMs: number
+  scrollMode: 'smooth' | 'step'
+}
+
+export interface LatencyMetrics {
+  ws_rtt_ms: number
+  pipeline_delay_ms: number
+  jitter_ms: number
+  quality: 'excellent' | 'good' | 'degraded' | 'poor'
+}
+
+export interface AdaptiveSentence {
+  id: number
+  text: string
+  translation: string
+  confirmedText: string
+  volatileText: string
+  phase: SentencePhase
+  scrollOffset: number
+  scrollDuration: number
+}
+
+export const ADAPTIVE_PROFILES: Record<string, AdaptiveProfile> = {
+  excellent: {
+    minRenderIntervalMs: 0,
+    volatileOpacity: 0.82,
+    baseHoldMultiplier: 0.8,
+    fadeMs: 250,
+    minScrollDurationMs: 80,
+    maxScrollDurationMs: 350,
+    contextRatio: 0.15,
+    staleThresholdMs: 4000,
+    scrollMode: 'smooth',
+  },
+  good: {
+    minRenderIntervalMs: 50,
+    volatileOpacity: 0.75,
+    baseHoldMultiplier: 1.0,
+    fadeMs: 400,
+    minScrollDurationMs: 120,
+    maxScrollDurationMs: 500,
+    contextRatio: 0.18,
+    staleThresholdMs: 5000,
+    scrollMode: 'smooth',
+  },
+  degraded: {
+    minRenderIntervalMs: 100,
+    volatileOpacity: 0.68,
+    baseHoldMultiplier: 1.3,
+    fadeMs: 600,
+    minScrollDurationMs: 180,
+    maxScrollDurationMs: 650,
+    contextRatio: 0.22,
+    staleThresholdMs: 7000,
+    scrollMode: 'step',
+  },
+  poor: {
+    minRenderIntervalMs: 180,
+    volatileOpacity: 0.60,
+    baseHoldMultiplier: 1.8,
+    fadeMs: 800,
+    minScrollDurationMs: 250,
+    maxScrollDurationMs: 800,
+    contextRatio: 0.25,
+    staleThresholdMs: 10000,
+    scrollMode: 'step',
+  },
+}
+
 export const DEFAULT_CAPTION_STYLE: CaptionStyle = {
   font_family: 'system-ui',
   font_size: 2.0,
@@ -90,6 +171,8 @@ export const DEFAULT_CAPTION_STYLE: CaptionStyle = {
   padding_v: 8,
   position: { type: 'floating', x: 0, y: 0 },
   line_count: 2,
+  active_source_rows: 2,
+  active_translation_rows: 1,
   line_break: true,
   show_prev: true,
   show_translation: true,

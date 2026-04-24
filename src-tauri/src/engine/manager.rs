@@ -149,7 +149,7 @@ async fn run_engine(
     emit_debug(&app, "info", "Engine starting");
     reset_caption_state(&caption_log, &app).await;
 
-    let (audio_tx, _) = broadcast::channel::<Vec<u8>>(64);
+    let (audio_tx, _) = broadcast::channel::<Vec<u8>>(256);
     let (caption_tx, mut caption_rx) = mpsc::channel::<CaptionEvent>(64);
 
     let audio_token = token.clone();
@@ -184,9 +184,7 @@ async fn run_engine(
 
         let _ = startup_tx.send(Ok(()));
 
-        while !audio_token.is_cancelled() {
-            std::thread::sleep(std::time::Duration::from_millis(50));
-        }
+        runtime.block_on(audio_token.cancelled());
 
         handle.stop();
     });
@@ -219,7 +217,7 @@ async fn run_engine(
     const LEVEL_EMIT_INTERVAL_MS: u64 = 200;
     let mut first_chunk_emitted = false;
 
-    tokio::spawn(async move {
+    let pcm_forward_handle = tokio::spawn(async move {
         while let Some(bytes) = pcm_rx.recv().await {
             // Emit debug log for first audio chunk
             if !first_chunk_emitted {
@@ -240,7 +238,8 @@ async fn run_engine(
     });
 
     let app_caption = app.clone();
-    tokio::spawn(async move {
+    let caption_log_for_forward = Arc::clone(&caption_log);
+    let caption_forward_handle = tokio::spawn(async move {
         while let Some(event) = caption_rx.recv().await {
             let item = CaptionItem {
                 sentence_id: event.sentence_id,
@@ -251,7 +250,7 @@ async fn run_engine(
                 sentence_end: event.sentence_end,
             };
 
-            caption_log.lock().await.update(item.clone());
+            caption_log_for_forward.lock().await.update(item.clone());
             let _ = app_caption.emit("caption:update", &item);
         }
     });
@@ -264,6 +263,11 @@ async fn run_engine(
 
     loop {
         let result = if session_started {
+            // Reconnecting: DashScope starts fresh sentence IDs, so clear old state
+            caption_log.lock().await.clear();
+            let _ = app.emit("caption:clear", ());
+            let _ = app.emit("caption:session-reset", ());
+
             client::run_session(
                 &api_key,
                 &config,
@@ -346,6 +350,8 @@ async fn run_engine(
         }
     }
 
+    pcm_forward_handle.abort();
+    caption_forward_handle.abort();
     finish_run(&manager).await;
     emit_debug(&app, "info", "Engine stopped");
     let _ = app.emit("engine:status", "stopped");
@@ -366,6 +372,7 @@ async fn finish_run(manager: &Arc<Mutex<EngineManager>>) {
 async fn reset_caption_state(caption_log: &Arc<Mutex<CaptionLog>>, app: &AppHandle) {
     caption_log.lock().await.clear();
     let _ = app.emit("caption:clear", ());
+    let _ = app.emit("caption:session-reset", ());
 }
 
 fn sync_overlay_engine_stopped(app: &AppHandle) {

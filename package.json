@@ -1,11 +1,13 @@
 {
-  "name": "tauri-app",
+  "name": "echolens",
+  "description": "Real-time desktop captions for macOS with Tauri and DashScope Gummy",
   "private": true,
   "version": "0.3.9",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc --noEmit && vite build",
+    "test": "vitest run",
     "preview": "vite preview",
     "tauri": "tauri"
   },

@@ -14,13 +14,25 @@ pub fn to_srt(items: &[CaptionItem]) -> String {
         .filter(|item| item.sentence_end)
         .enumerate()
         .map(|(idx, item)| {
-            format!(
-                "{}\n{} --> {}\n{}\n\n",
-                idx + 1,
-                ms_to_srt(item.begin_time),
-                ms_to_srt(item.end_time),
-                item.text
-            )
+            let text = item.text.replace('\n', " ");
+            if !item.translation.is_empty() {
+                format!(
+                    "{}\n{} --> {}\n{}\n{}\n\n",
+                    idx + 1,
+                    ms_to_srt(item.begin_time),
+                    ms_to_srt(item.end_time),
+                    text,
+                    item.translation.replace('\n', " "),
+                )
+            } else {
+                format!(
+                    "{}\n{} --> {}\n{}\n\n",
+                    idx + 1,
+                    ms_to_srt(item.begin_time),
+                    ms_to_srt(item.end_time),
+                    text,
+                )
+            }
         })
         .collect()
 }
