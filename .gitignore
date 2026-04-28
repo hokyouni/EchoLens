@@ -1,7 +1,24 @@
-.worktrees/
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+coverage/
+.nyc_output/
+.vite/
+src-tauri/target/
+src-tauri/gen/schemas/
+*.dmg
+*.app
+*.app.tar.gz
+*.msi
+*.AppImage
+*.deb
+*.rpm
 
 # Logs
-logs
+logs/
 *.log
 npm-debug.log*
 yarn-debug.log*
@@ -9,23 +26,42 @@ yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
 
-node_modules
-dist
-dist-ssr
+# Local environment and secrets
+.env
+.env.*
+!.env.example
 *.local
+*.p12
+*.pem
+*.mobileprovision
+*.provisionprofile
 
-# Editor directories and files
+# AI and agent workspaces
+.agents/
+.codex/
+.claude/
+.cursor/
+.gstack/
+.superpowers/
+.trellis/
+.worktrees/
+AGENTS.md
+CLAUDE.md
+docs/superpowers/
+
+# Starter scaffold assets that are not part of EchoLens branding
+public/vite.svg
+public/tauri.svg
+src/assets/vue.svg
+
+# Editor, OS, and temporary files
 .vscode/*
 !.vscode/extensions.json
-.idea
+.idea/
 .DS_Store
+Thumbs.db
 *.suo
 *.ntvs*
 *.njsproj
 *.sln
 *.sw?
-.gstack/
-.claude/
-.cursor/
-.superpowers/
-.trellis/
